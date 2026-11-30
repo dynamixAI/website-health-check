@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Website Health Check for Small Businesses | DynamixAI</title>
+<meta name="description" content="Check your business website for free. Find out in seconds if your domain is about to lapse, browsers show a security warning, or customers can't call you from their phone.">
+<link rel="canonical" href="https://check.dynamixai.co.uk/">
+<link rel="stylesheet" href="/styles.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://dynamixai.co.uk/">DynamixAI</a>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <p class="label">Free tool</p>
+    <h1>Website Health Check</h1>
+    <p class="lead">Find out in seconds if your website is quietly losing you customers. No sign-up, and nothing is stored.</p>
+
+    <form id="check-form" class="check" novalidate>
+      <label for="url">Your website address</label>
+      <div class="row">
+        <input id="url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false"
+               placeholder="yourbusiness.co.uk" maxlength="270" required>
+        <button id="go" type="submit">Check my website</button>
+      </div>
+      <div id="turnstile" class="turnstile"></div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="results" class="results" hidden aria-labelledby="results-title">
+    <h2 id="results-title"></h2>
+    <p id="results-summary" class="lead"></p>
+    <div id="groups"></div>
+    <div class="cta">
+      <h2>Want these fixed for you?</h2>
+      <p>We build and look after websites for small businesses. Tell us what you'd like fixed and you'll get a free written quote within 48 hours.</p>
+      <a class="button" href="https://dynamixai.co.uk/contact/">Get a free quote</a>
+    </div>
+  </section>
+
+  <section class="what">
+    <h2>What we check</h2>
+    <ul>
+      <li>Whether your web address is still registered, and when it expires</li>
+      <li>Whether browsers show a security warning before your site loads</li>
+      <li>Whether your address sends visitors to someone else's website</li>
+      <li>Holding pages such as "coming soon" or "domain for sale"</li>
+      <li>Tap-to-call phone numbers, contact options and an out-of-date footer</li>
+      <li>Whether your site fits on phones and shows properly in Google</li>
+      <li>Email records that stop scammers pretending to be you</li>
+    </ul>
+    <p class="small">We only look at your homepage, the same way a visitor's browser would. Read <a href="/about.html">how the check works and what we keep</a>.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>A free tool from <a href="https://dynamixai.co.uk/">DynamixAI</a>. Simple tools and modern websites for small businesses.</p>
+</footer>
+</body>
+</html>

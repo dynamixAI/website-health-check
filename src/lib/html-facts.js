@@ -1,0 +1,136 @@
+// Pulls simple facts out of a page's HTML.
+// The HTML is never sent back to the visitor, only these facts.
+// Every pattern here is simple and bounded, so a hostile page can't make it slow.
+
+const FREE_EMAIL_DOMAINS = [
+  'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.co.uk', 'outlook.com', 'live.com',
+  'live.co.uk', 'icloud.com', 'me.com', 'yahoo.com', 'yahoo.co.uk', 'aol.com', 'btinternet.com',
+  'sky.com', 'talktalk.net', 'virginmedia.com', 'ntlworld.com', 'mail.com', 'gmx.com', 'gmx.co.uk',
+];
+
+const decodeEntities = (s) => s
+  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+  .replace(/&copy;|&#169;|&#xa9;/gi, '©');
+
+const clean = (s, max = 300) => decodeEntities(s).replace(/\s+/g, ' ').trim().slice(0, max);
+
+// Reads one attribute's value from a single tag's text
+function attr(tag, name) {
+  const re = new RegExp(`\\b${name}\\s*=\\s*("([^"]{0,2000})"|'([^']{0,2000})'|([^\\s>]{1,2000}))`, 'i');
+  const m = tag.match(re);
+  if (!m) return null;
+  return m[2] ?? m[3] ?? m[4] ?? null;
+}
+
+// Every opening tag of one kind, capped so a huge page can't run forever
+function tags(html, name, limit = 500) {
+  // [^<>] stops at the next tag, so each match is short and the whole scan stays linear
+  const re = new RegExp(`<${name}\\b[^<>]{0,4000}>`, 'gi');
+  const out = [];
+  let m;
+  while ((m = re.exec(html)) && out.length < limit) out.push(m[0]);
+  return out;
+}
+
+// Removes <script> and <style> blocks with indexOf, which is always linear
+function stripBlocks(html, name) {
+  const lower = html.toLowerCase();
+  const open = `<${name}`;
+  const close = `</${name}`;
+  let out = '';
+  let pos = 0;
+  for (;;) {
+    const start = lower.indexOf(open, pos);
+    if (start === -1) { out += html.slice(pos); break; }
+    out += html.slice(pos, start) + ' ';
+    const end = lower.indexOf(close, start + open.length);
+    if (end === -1) break; // unclosed block: drop the rest
+    const gt = lower.indexOf('>', end);
+    pos = gt === -1 ? html.length : gt + 1;
+  }
+  return out;
+}
+
+// Finds email addresses by looking only around @ signs, so the work stays small
+const DOMAIN_AFTER = /^@([a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){1,4})/i;
+function findEmails(text, limit = 50) {
+  const found = [];
+  let at = text.indexOf('@');
+  let seen = 0;
+  while (at !== -1 && seen < 200 && found.length < limit) {
+    seen += 1;
+    const before = text.slice(Math.max(0, at - 64), at);
+    const local = before.match(/[a-z0-9._%+-]{1,64}$/i);
+    const after = text.slice(at, at + 260).match(DOMAIN_AFTER);
+    if (local && after) found.push(`${local[0]}@${after[1]}`.toLowerCase());
+    at = text.indexOf('@', at + 1);
+  }
+  return found;
+}
+
+// Big pages: keep the top (head and header) and the bottom (footer), where the facts live
+export const ANALYSE_HEAD = 120_000;
+export const ANALYSE_TAIL = 60_000;
+function trimForAnalysis(html) {
+  if (html.length <= ANALYSE_HEAD + ANALYSE_TAIL) return html;
+  return `${html.slice(0, ANALYSE_HEAD)} ${html.slice(-ANALYSE_TAIL)}`;
+}
+
+export function extractFacts(html, { now = new Date() } = {}) {
+  const page = trimForAnalysis(typeof html === 'string' ? html : '');
+
+  const titleMatch = page.match(/<title\b[^<>]{0,500}>([^<]{0,1000})<\/title>/i);
+  const title = titleMatch ? clean(titleMatch[1], 200) : '';
+
+  const metas = tags(page, 'meta');
+  const metaByName = (n) => {
+    const tag = metas.find((t) => (attr(t, 'name') || attr(t, 'property') || '').toLowerCase() === n);
+    return tag ? clean(attr(tag, 'content') || '', 400) : '';
+  };
+  const description = metaByName('description');
+  const viewport = metaByName('viewport');
+  const robots = metaByName('robots').toLowerCase();
+  const generator = metaByName('generator');
+
+  const links = tags(page, 'a', 2000).map((t) => (attr(t, 'href') || '').trim());
+  const telLinks = links.filter((h) => /^tel:/i.test(h)).length;
+  const mailtoEmails = links
+    .filter((h) => /^mailto:/i.test(h))
+    .map((h) => decodeEntities(h.slice(7).split('?')[0]).toLowerCase().trim());
+
+  const hasForm = /<form\b/i.test(page);
+
+  // visible text, roughly: drop scripts, styles and tags
+  // tags become spaces; we don't tidy the whole text because that's slow on big pages
+  const text = stripBlocks(stripBlocks(page, 'script'), 'style').replace(/<[^<>]{0,4000}>/g, ' ');
+
+  const textEmails = findEmails(text);
+  const emails = [...new Set([...mailtoEmails, ...textEmails])].filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e)).slice(0, 20);
+  const freeEmails = emails.filter((e) => FREE_EMAIL_DOMAINS.includes(e.split('@')[1]));
+
+  // copyright year: the latest year written next to © or "copyright"
+  const yearNow = now.getUTCFullYear();
+  const copyrightYears = [];
+  const cre = /(?:©|&copy;|&#169;|&#xa9;|\(c\)|copyright)[^0-9<]{0,40}((?:19|20)\d\d)(?:\s{0,3}(?:-|–|&ndash;)\s{0,3}((?:19|20)\d\d))?/gi;
+  let cm;
+  while ((cm = cre.exec(text)) && copyrightYears.length < 20) {
+    const years = [cm[1], cm[2]].filter(Boolean).map(Number).filter((y) => y <= yearNow + 1);
+    copyrightYears.push(...years);
+  }
+  const copyrightYear = copyrightYears.length ? Math.max(...copyrightYears) : null;
+
+  return {
+    title,
+    description,
+    hasViewport: Boolean(viewport),
+    noindex: robots.includes('noindex'),
+    generator,
+    telLinks,
+    emails,
+    freeEmails,
+    hasForm,
+    copyrightYear,
+    sampleText: clean(text.slice(0, 6000), 3000), // used to spot holding pages, never sent to the visitor
+  };
+}

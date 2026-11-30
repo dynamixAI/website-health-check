@@ -1,0 +1,2 @@
+# copy to .dev.vars for local testing only (never commit .dev.vars)
+ENVIRONMENT=development

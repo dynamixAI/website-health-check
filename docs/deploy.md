@@ -1,0 +1,46 @@
+# Deploying
+
+## One-time setup
+
+1. In the Cloudflare dashboard go to **Turnstile**, add a widget for `check.dynamixai.co.uk`, and copy the site key and secret key.
+2. Put the site key in `wrangler.toml` under `[vars]` as `TURNSTILE_SITE_KEY`. The site key is public.
+3. Store the secret key (this one is private):
+
+   ```bash
+   npx wrangler login
+   npx wrangler secret put TURNSTILE_SECRET
+   ```
+
+4. Deploy:
+
+   ```bash
+   npm run deploy
+   ```
+
+5. In the Cloudflare dashboard open the Worker, go to **Settings → Domains & Routes**, and add the custom domain `check.dynamixai.co.uk`.
+
+## Every release
+
+```bash
+npm test
+npm run audit
+npm run deploy
+```
+
+## Checking it's live
+
+```bash
+curl -sI https://check.dynamixai.co.uk/ | grep -i content-security-policy
+curl -s https://check.dynamixai.co.uk/api/config
+```
+
+The second command should show your site key and nothing else.
+
+## If something goes wrong
+
+```bash
+npx wrangler tail
+npx wrangler rollback
+```
+
+`tail` shows live logs. `rollback` puts the previous version back.

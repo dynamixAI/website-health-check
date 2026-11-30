@@ -1,0 +1,191 @@
+import { describe, it, expect, vi } from 'vitest';
+import { handleCheck } from '../src/api/check.js';
+import worker from '../src/index.js';
+import { fakeNet, publicSite, html } from './helpers.js';
+
+const ENDPOINT = 'https://check.dynamixai.co.uk/api/check';
+const allow = { limit: async () => ({ success: true }) };
+const deny = { limit: async () => ({ success: false }) };
+const prodEnv = (extra = {}) => ({
+  ENVIRONMENT: 'production', TURNSTILE_SECRET: 'secret', CHECK_LIMITER: allow, TARGET_LIMITER: allow, ...extra,
+});
+
+function post(body, headers = {}) {
+  return new Request(ENDPOINT, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.5', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+const SITE = '<html><head><title>Smith Plumbing</title><meta name="description" content="Plumber"><meta name="viewport" content="width=device-width"></head>'
+  + '<body>SECRET-MARKER-XYZ <a href="tel:01942">Call</a><form></form><footer>© 2026</footer></body></html>';
+
+describe('handleCheck guards', () => {
+  it('only accepts POST', async () => {
+    const res = await handleCheck(new Request(ENDPOINT), prodEnv());
+    expect(res.status).toBe(405);
+    expect(res.headers.get('allow')).toBe('POST');
+  });
+
+  it('refuses other websites calling it from a browser', async () => {
+    const res = await handleCheck(post({ url: 'a.com' }, { origin: 'https://evil.example' }), prodEnv());
+    expect(res.status).toBe(403);
+  });
+
+  it('refuses a garbled origin', async () => {
+    const res = await handleCheck(post({ url: 'a.com' }, { origin: 'not a url' }), prodEnv());
+    expect(res.status).toBe(403);
+  });
+
+  it('needs JSON', async () => {
+    const res = await handleCheck(post('url=a.com', { 'content-type': 'application/x-www-form-urlencoded' }), prodEnv());
+    expect(res.status).toBe(415);
+  });
+
+  it('refuses large bodies, with or without a size header', async () => {
+    const big = JSON.stringify({ url: 'a.com', pad: 'x'.repeat(10_000) });
+    expect((await handleCheck(post(big), prodEnv())).status).toBe(413);
+    const sneaky = new Request(ENDPOINT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(big)); c.close(); } }),
+      duplex: 'half',
+    });
+    expect((await handleCheck(sneaky, prodEnv())).status).toBe(413);
+  });
+
+  it.each(['not json', '[1,2]', 'null', '"text"'])('refuses unreadable body %s', async (body) => {
+    expect((await handleCheck(post(body), prodEnv())).status).toBe(400);
+  });
+
+  it('rate limits each visitor', async () => {
+    const res = await handleCheck(post({ url: 'a.com', token: 'good-token' }), prodEnv({ CHECK_LIMITER: deny }));
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe('60');
+  });
+
+  it('fails closed when the rate limiter is missing in production', async () => {
+    const res = await handleCheck(post({ url: 'a.com', token: 'good-token' }), prodEnv({ CHECK_LIMITER: undefined }));
+    expect(res.status).toBe(429);
+  });
+
+  it('fails closed when the limiter throws', async () => {
+    const broken = { limit: async () => { throw new Error('x'); } };
+    expect((await handleCheck(post({ url: 'a.com' }), prodEnv({ CHECK_LIMITER: broken }))).status).toBe(429);
+  });
+
+  it('refuses to run in production without the human test set up', async () => {
+    const res = await handleCheck(post({ url: 'a.com' }), prodEnv({ TURNSTILE_SECRET: undefined }));
+    expect(res.status).toBe(503);
+  });
+
+  it('refuses a failed human test', async () => {
+    const fetchImpl = fakeNet();
+    const res = await handleCheck(post({ url: 'a.com', token: 'bad' }), prodEnv(), { fetchImpl });
+    expect(res.status).toBe(403);
+  });
+
+  it.each(['localhost', '127.0.0.1', 'http://169.254.169.254/', 'file:///etc/passwd', 'db.internal'])(
+    'refuses unsafe address %s with a friendly message', async (url) => {
+      const fetchImpl = fakeNet();
+      const res = await handleCheck(post({ url, token: 'good-token' }), prodEnv(), { fetchImpl });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(/[A-Z]/);
+    },
+  );
+
+  it('refuses a public-looking name that points at a private address', async () => {
+    const fetchImpl = fakeNet({ dns: { 'evil.com': { A: ['10.0.0.1'] } } });
+    const res = await handleCheck(post({ url: 'evil.com', token: 'good-token' }), prodEnv(), { fetchImpl });
+    expect(res.status).toBe(400);
+    expect(fetchImpl.calls.some((c) => c.url === 'https://evil.com/')).toBe(false);
+  });
+
+  it('limits how often one website can be checked', async () => {
+    const fetchImpl = fakeNet();
+    const res = await handleCheck(post({ url: 'a.com', token: 'good-token' }), prodEnv({ TARGET_LIMITER: deny }), { fetchImpl });
+    expect(res.status).toBe(429);
+  });
+});
+
+describe('handleCheck results', () => {
+  it('returns a report with strict headers and none of the page content', async () => {
+    const fetchImpl = fakeNet(publicSite('smith.co.uk', SITE));
+    const res = await handleCheck(post({ url: 'smith.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl, now: () => new Date('2026-11-30T12:00:00Z') });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    const text = await res.text();
+    expect(text).not.toContain('SECRET-MARKER-XYZ');
+    const report = JSON.parse(text);
+    expect(report.site).toBe('smith.co.uk');
+    expect(report.findings.urgent).toEqual([]);
+  });
+
+  it('reports a lapsed domain', async () => {
+    const fetchImpl = fakeNet({ dns: {}, rdap: {} });
+    const res = await handleCheck(post({ url: 'gone.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl });
+    const report = await res.json();
+    expect(report.findings.urgent.map((f) => f.id)).toEqual(['domain-gone']);
+  });
+
+  it('reports a security warning and checks plain http', async () => {
+    const net = publicSite('warn.co.uk', SITE);
+    net.routes['https://warn.co.uk/'] = () => new Response('', { status: 526 });
+    net.routes['http://warn.co.uk/'] = () => html(SITE);
+    const fetchImpl = fakeNet(net);
+    const report = await (await handleCheck(post({ url: 'warn.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl })).json();
+    expect(report.findings.urgent.map((f) => f.id)).toEqual(['security-warning']);
+  });
+
+  it('gives up politely when checks take too long', async () => {
+    const net = publicSite('slow.co.uk', SITE);
+    net.routes['https://slow.co.uk/'] = () => new Promise(() => {});
+    const fetchImpl = fakeNet(net);
+    const res = await handleCheck(post({ url: 'slow.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl, overallLimitMs: 50 });
+    expect(res.status).toBe(504);
+  });
+
+  it('hides internal errors', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchImpl = fakeNet(publicSite('boom.co.uk', SITE));
+    const resolveImpl = async () => ({ exists: true, addresses: ['93.184.216.34'] });
+    const res = await handleCheck(post({ url: 'boom.co.uk', token: 'good-token' }), prodEnv(), {
+      fetchImpl, resolveImpl, now: () => { throw new Error('internal detail /secret/path'); },
+    });
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(text).not.toContain('secret');
+    expect(text).not.toContain('stack');
+    spy.mockRestore();
+  });
+
+  it('works in local development without the limiter or human test', async () => {
+    const fetchImpl = fakeNet(publicSite('dev.co.uk', SITE));
+    const res = await handleCheck(post({ url: 'dev.co.uk' }), { ENVIRONMENT: 'development' }, { fetchImpl });
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('worker routes', () => {
+  const env = { TURNSTILE_SITE_KEY: 'site-key', ASSETS: { fetch: async () => new Response('static') } };
+
+  it('shares only the public site key', async () => {
+    const res = await worker.fetch(new Request('https://check.dynamixai.co.uk/api/config'), { ...env, TURNSTILE_SECRET: 'secret' });
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ turnstileSiteKey: 'site-key' });
+    expect(text).not.toContain('secret');
+  });
+
+  it('returns 404 for unknown API paths', async () => {
+    const res = await worker.fetch(new Request('https://check.dynamixai.co.uk/api/nope'), env);
+    expect(res.status).toBe(404);
+  });
+
+  it('passes everything else to the static files', async () => {
+    const res = await worker.fetch(new Request('https://check.dynamixai.co.uk/about.html'), env);
+    expect(await res.text()).toBe('static');
+  });
+});

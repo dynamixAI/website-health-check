@@ -1,0 +1,21 @@
+{
+  "name": "website-health-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free website health check for small businesses, by DynamixAI",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "deploy": "npm test && wrangler deploy",
+    "audit": "npm audit --audit-level=high"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2",
+    "wrangler": "4.169.1"
+  }
+}

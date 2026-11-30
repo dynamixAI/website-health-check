@@ -1,0 +1,38 @@
+# Cloudflare Worker settings for the Website Health Check
+name = "website-health-check"
+main = "src/index.js"
+compatibility_date = "2026-11-30"
+
+# static pages come straight from /public; only /api/* runs our code
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = ["/api/*"]
+
+# 5 checks per visitor per minute
+[[ratelimits]]
+name = "CHECK_LIMITER"
+namespace_id = "2101"
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# 10 checks of the same website per minute, from everyone combined
+[[ratelimits]]
+name = "TARGET_LIMITER"
+namespace_id = "2102"
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+[vars]
+ENVIRONMENT = "production"
+# public Turnstile site key, filled in during setup
+TURNSTILE_SITE_KEY = ""
+
+[observability]
+enabled = true
+
+# the secret Turnstile key is NOT stored here. Set it with:
+#   npx wrangler secret put TURNSTILE_SECRET

@@ -1,0 +1,78 @@
+# Security
+
+The tool fetches addresses typed by strangers. The main risk is someone using it to reach things they shouldn't (SSRF), or to attack other websites. These are the layers that stop that.
+
+## Address rules (`url-guard.js`)
+
+- only `http` and `https`
+- only ports 80 and 443
+- no usernames or passwords in the address
+- no IP addresses of any kind, including decimal (`2130706433`), hex, octal and IPv6
+- no reserved names like `localhost`, `.internal`, `.local`, `.test`, `.onion`
+- no spaces, control characters or backslashes
+- only the homepage is checked, whatever path was typed
+
+## DNS checks (`dns.js`, `ip.js`)
+
+Before each connection the host is looked up over DNS-over-HTTPS. If **any** address is private, reserved, loopback, link-local, multicast, NAT64, 6to4 or Teredo, the check stops. One public address and one private one is still refused.
+
+## Redirects (`safe-fetch.js`)
+
+Redirects are never followed automatically. Each one is checked against the same address and DNS rules before it's followed. At most 5 are allowed. This blocks the trick of a public site redirecting to `169.254.169.254`.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| request body | 4KB |
+| typed address | 273 characters |
+| page fetched | 1MB, HTML and text only |
+| time per fetch | 8 seconds |
+| whole check | 25 seconds |
+| checks per visitor | 5 a minute |
+| checks per target website | 10 a minute |
+
+## Parsing hostile pages (`html-facts.js`)
+
+The free Workers plan gives 10ms of CPU per request. A page built to trigger slow regular expressions could push past that. So the parser:
+
+- only uses patterns that can't backtrack (`[^<>]` with fixed upper limits)
+- removes `<script>` and `<style>` with `indexOf`, not regex
+- only looks at the first 120KB and last 60KB of the page
+- finds emails by looking around `@` signs, not by scanning the whole text
+
+The tests include hostile pages and fail if any takes more than 50ms.
+
+## What the visitor gets back
+
+Only the report: short strings written by us, plus the page title and a few facts, all limited in length. The page HTML, response headers and cookies are never sent back. The front end inserts everything with `textContent`, never `innerHTML`.
+
+## Stopping abuse
+
+- Cloudflare Turnstile checks every request is from a person
+- two rate limiters: one per visitor IP, one per target website
+- the tool identifies itself honestly with its user agent and a link to the about page
+- the API refuses calls from other websites (origin check)
+
+## Failing closed
+
+If the Turnstile secret or the rate limiters are missing in production, the API refuses to run (503 or 429) rather than running without protection.
+
+## Headers
+
+- static pages: strict CSP, HSTS, `nosniff`, `X-Frame-Options: DENY`, Permissions-Policy, COOP (`public/_headers`)
+- API: `default-src 'none'`, `no-store`, `nosniff`, `no-referrer`, CORP same-origin (`src/lib/http.js`)
+
+## Errors
+
+Internal errors return a plain "something went wrong". Only the error type is logged, never the address checked or the message.
+
+## Known limit: DNS rebinding
+
+We check DNS, then the Worker connects. In theory a host could answer our DNS check with a public address and the Worker's own lookup with a private one. The risk is low because Cloudflare Workers can't reach private networks or Cloudflare's own internal services, and the address rules and redirect checks still apply. This is noted so nobody assumes the DNS check alone is the defence.
+
+## Data and privacy
+
+- nothing is stored: no database, no cookies, no analytics
+- Cloudflare keeps short request logs for operating the service
+- no visitor emails are collected
