@@ -1,0 +1,87 @@
+/* Website Health Check: the form and the report, on top of the main DynamixAI styles in site.css */
+
+/* the form sits in a glass panel under the heading */
+.check-form { margin-top: 44px; max-width: 720px; padding: 22px; border-radius: 26px; position: relative; overflow: hidden;
+  background: rgba(10,13,28,.72); border: 1px solid var(--line);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.check-form label { display: block; font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 2px 0 14px 8px; }
+.check-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.check-row input { flex: 1 1 280px; min-height: 56px; padding: 0 22px; border-radius: 999px; font: 400 17px/1 Inter, system-ui, sans-serif;
+  color: var(--ink); background: rgba(4,5,13,.85); border: 1px solid var(--line); transition: border-color .2s, box-shadow .2s; }
+.check-row input::placeholder { color: var(--mute); }
+.check-row input:focus { outline: none; border-color: var(--blue-hi); box-shadow: 0 0 0 4px rgba(51,84,255,.25); }
+.check-row .btn { min-height: 56px; flex: 0 0 auto; }
+.btn[disabled] { opacity: .65; cursor: progress; transform: none; }
+.turnstile { margin-top: 14px; }
+.turnstile:empty { margin: 0; }
+.check-status { min-height: 1.6em; margin: 12px 8px 0; color: var(--soft); font-size: 15px; }
+.check-status.error { color: #FF8A8A; }
+
+/* a thin line runs along the panel while a check is going */
+.check-form.busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: 40%;
+  background: linear-gradient(90deg, transparent, var(--blue-hi), transparent); animation: scan 1.4s ease-in-out infinite; }
+@keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+/* ---------- the report ---------- */
+.results-head { display: grid; gap: 18px; margin-bottom: 40px; }
+.results-head .label { margin: 0; }
+.results-head h2:focus { outline: none; }
+
+/* three counts at the top of the report */
+.tally { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 60px; }
+.tally div { padding: 22px 24px; border-radius: var(--radius); background: rgba(10,13,28,.78); border: 1px solid var(--line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.tally b { display: block; font-size: clamp(36px, 4.5vw, 56px); font-weight: 500; line-height: 1; letter-spacing: -0.03em; margin-bottom: 10px; }
+.tally span { font: 500 12px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.tally .urgent b { color: #FF8A8A; }
+.tally .soon b { color: #FFC46B; }
+.tally .nice b { color: var(--ice); }
+
+/* each group of findings gets a coloured dot, and each card a matching top edge */
+.group { margin-bottom: 56px; --dot: var(--ice); }
+.group.urgent { --dot: #FF6B6B; }
+.group.soon { --dot: #FFB84D; }
+.group.nice { --dot: var(--blue-hi); }
+.group.good { --dot: #4FD18B; }
+.group > .label { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+.group > .label::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 14px var(--dot); }
+.findings { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+.finding { display: grid; gap: 10px; align-content: start; padding: 26px 28px; border-radius: var(--radius);
+  background: rgba(10,13,28,.82); border: 1px solid var(--line); border-top: 3px solid var(--dot);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.finding h3 { font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; }
+.finding p { color: var(--soft); font-size: 15px; }
+.finding .fix { color: var(--ink); padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line); }
+.finding .fix b { display: block; margin-bottom: 6px; font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ice); }
+.good-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.good-list li { display: flex; gap: 12px; align-items: baseline; color: var(--soft); }
+.good-list li::before { content: "✓"; color: #4FD18B; font-weight: 600; }
+.results .cta { margin-top: 20px; }
+
+/* findings drift in one after another */
+@media (prefers-reduced-motion: no-preference) {
+  .pop { animation: pop .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+}
+@keyframes pop { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } }
+
+/* ---------- what we check ---------- */
+.checks { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.checks li { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px; padding: 20px 0;
+  border-bottom: 1px solid var(--line); color: var(--soft); }
+.checks b { color: var(--ink); font-weight: 500; }
+.two .lead a { color: var(--ice); }
+
+@media (max-width: 700px) {
+  .check-form { padding: 14px; border-radius: 22px; }
+  .check-row .btn { width: 100%; }
+  .tally { gap: 8px; }
+  .tally div { padding: 16px; }
+  .checks li { grid-template-columns: 1fr; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .check-form.busy::after { animation: none; width: 100%; opacity: .6; }
+}
+
+/* small fixes: space under the side heading, and long addresses wrap on phones */
+.two .lead { margin-top: 24px; }
+#results-title { overflow-wrap: anywhere; }

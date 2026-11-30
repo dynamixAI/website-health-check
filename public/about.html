@@ -5,34 +5,93 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How the Website Health Check works | DynamixAI</title>
 <meta name="description" content="How the DynamixAI Website Health Check works, what it looks at, and what we keep.">
-<link rel="stylesheet" href="/styles.css">
+<link rel="canonical" href="https://check.dynamixai.co.uk/about.html">
+<meta name="theme-color" content="#04050D">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DynamixAI">
+<meta property="og:title" content="How the Website Health Check works | DynamixAI">
+<meta property="og:description" content="How the DynamixAI Website Health Check works, what it looks at, and what we keep.">
+<meta property="og:url" content="https://check.dynamixai.co.uk/about.html">
+<meta property="og:image" content="https://dynamixai.co.uk/assets/images/social/link-preview-1200x630.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/images/icons/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/images/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/images/icons/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/assets/fonts/inter-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/jetbrains-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="/assets/css/check.css">
+<script src="/assets/js/site.js" defer></script>
+<script src="/assets/js/ring.js" defer></script>
 </head>
 <body>
-<header class="top"><a class="brand" href="https://dynamixai.co.uk/">DynamixAI</a></header>
-<main class="hero">
-  <h1>How the check works</h1>
-  <p class="lead">The Website Health Check looks at a website's homepage the same way a visitor's browser does, then explains any problems in simple terms.</p>
-
-  <h2>What it looks at</h2>
-  <ul class="small">
-    <li>Public domain registration records, to see whether the address is registered and when it expires</li>
-    <li>Public DNS records, including email records</li>
-    <li>The homepage, fetched once per check</li>
-    <li>The www and plain http versions of the address, to see that both lead to the site</li>
-    <li>The site's robots.txt file, which tells search engines what they may look at</li>
-  </ul>
-
-  <h2>What we keep</h2>
-  <p class="small">Nothing. We don't store the addresses you check or the results, and we don't use cookies or tracking. Our hosting provider, Cloudflare, keeps short-lived technical logs to protect the service from abuse.</p>
-
-  <h2>For website owners</h2>
-  <p class="small">Our checker identifies itself as <code>DynamixAI-WebsiteHealthCheck/1.0</code>. It only requests your homepage, robots.txt and the www and http versions of your address when someone asks for a check, and each site can only be checked a limited number of times a minute. It never logs in, submits forms or follows links beyond redirects.</p>
-
-  <h2>Fair use</h2>
-  <p class="small">Please only check websites you own or have a reason to check. Automated or bulk use isn't allowed. Results are a guide, not a guarantee, and aren't professional advice.</p>
-
-  <p><a href="/">Back to the Website Health Check</a></p>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+<a class="brand" href="https://dynamixai.co.uk/" aria-label="DynamixAI home"><svg viewBox="10 2 500 160" role="img" aria-label="DynamixAI">
+<defs><linearGradient id="gn" x1="0" x2="1"><stop offset="0" stop-color="#9DB0FF"/><stop offset="1" stop-color="#5B78FF"/></linearGradient>
+<clipPath id="mn"><path d="M698.74,985.83 L-240.20,-780.07 L-1119.62,-312.48 L-180.68,1453.42 Z M705.80,982.07 L-233.14,-783.83 L646.28,-1251.42 L1585.22,514.48 Z"/></clipPath></defs>
+<circle cx="446" cy="66" r="54" fill="none" stroke="#9DB0FF" stroke-width="4"/>
+<path d="M421.5 78 435.5 54H439.5L453.5 78H450L447 72.5H428L425 78ZM429.5 70H445.5L437.5 56ZM465.5 78V54H468.5V78Z" fill="#9DB0FF"/>
+<path d="M26.5 128V86H52.5Q57.7 86 61 86.7Q64.3 87.5 66.2 89.6Q68 91.7 68.8 95.8Q69.5 99.8 69.5 106.5V107.5Q69.5 114 68.8 118Q68 122 66.2 124.2Q64.3 126.4 61 127.2Q57.7 128 52.5 128ZM30.9 123.5H52.5Q56.6 123.5 59.1 123Q61.6 122.5 62.9 121Q64.2 119.4 64.7 116.2Q65.1 113 65.1 107.5V106.5Q65.1 101.9 64.8 99Q64.6 96 63.8 94.3Q63.1 92.6 61.7 91.8Q60.3 91 58 90.8Q55.8 90.5 52.5 90.5H30.9ZM95.1 128V110.5L75.4 86H81.2L97.3 106.6L113.4 86H119.2L99.5 110.5V128ZM126.6 128V86H131.1L166.4 121.5H166.4V86H170.8V128H166.2L131 92.2H130.9V128ZM176.7 128 197.1 86H203L223.5 128H218.4L214 118.4H186.2L181.8 128ZM188.4 114H211.8L200.1 89.5ZM229.4 128V86H236L257.2 120.3L278.1 86H284.6V128H280.2V90.8L259.3 125.2H255.3L233.8 90.8V128ZM293.5 128V86H297.9V128ZM303.7 128 323.7 105.9 305.2 86H311.4L326.7 102.5L341.6 86H347.8L329.9 105.9L350.5 128H344.3L326.8 109.2L310 128Z" fill="url(#gn)" clip-path="url(#mn)"/>
+<path d="M22 146 H352 Q392 146 404 104" fill="none" stroke="#9DB0FF" stroke-width="4" stroke-linecap="round"/>
+</svg></a>
+<button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><span class="txt">Menu</span><span class="bars" aria-hidden="true"></span></button>
+</header>
+<nav class="menu-panel" id="menu" aria-label="Main">
+<ol><li><a href="https://dynamixai.co.uk/what-we-do/">What we do</a></li><li><a href="https://dynamixai.co.uk/tools/">Tools</a></li><li><a href="https://dynamixai.co.uk/pricing/">Pricing</a></li><li><a href="https://dynamixai.co.uk/guides/">Guides</a></li><li><a href="https://dynamixai.co.uk/about/">About</a></li><li><a href="https://dynamixai.co.uk/contact/">Contact</a></li><li><a href="/">Website Health Check</a></li></ol>
+<div class="menu-foot"><a href="mailto:info@dynamixai.co.uk">info@dynamixai.co.uk ↗</a><span>DynamixAI</span></div>
+</nav>
+<main id="main">
+<section class="stage page-head">
+<div class="lamp" aria-hidden="true"></div><div class="beam" aria-hidden="true"></div>
+<div class="wrap">
+<span class="label" data-reveal>Website Health Check</span>
+<h1 class="h1 split">How the check works</h1>
+<p class="lead" data-reveal>The check looks at a website's homepage the same way a visitor's browser does, then explains any problems in simple terms.</p>
+</div>
+</section>
+<section class="band band-top">
+<div class="wrap"><div class="article">
+<h2>What it looks at</h2>
+<ul>
+<li>Public domain registration records, to see whether the address is registered and when it expires</li>
+<li>Public DNS records, including email records</li>
+<li>The homepage, fetched once per check</li>
+<li>The www and plain http versions of the address, to see that both lead to the site</li>
+<li>The site's robots.txt file, which tells search engines what they may look at</li>
+</ul>
+<h2>What we keep</h2>
+<p>Nothing. We don't store the addresses you check or the results, and we don't use cookies or tracking. Our hosting provider, Cloudflare, keeps short-lived technical logs to protect the service from abuse.</p>
+<h2>For website owners</h2>
+<p>Our checker identifies itself as <code>DynamixAI-WebsiteHealthCheck/1.0</code>. It only requests your homepage, robots.txt and the www and http versions of your address when someone asks for a check, and each site can only be checked a limited number of times a minute. It never logs in, submits forms or follows links beyond redirects.</p>
+<h2>Fair use</h2>
+<p>Please only check websites you own or have a reason to check. Automated or bulk use isn't allowed. Results are a guide, not a guarantee, and aren't professional advice.</p>
+<div class="tlinks"><a class="tlink" href="/">Back to the Website Health Check</a></div>
+</div></div>
+</section>
 </main>
-<footer class="foot"><p>A free tool from <a href="https://dynamixai.co.uk/">DynamixAI</a>.</p></footer>
+<footer class="foot">
+<div class="wrap">
+<div class="foot-top">
+<div><span class="label">Explore</span><div class="tlinks"><a class="tlink" href="https://dynamixai.co.uk/what-we-do/">What we do</a><a class="tlink" href="https://dynamixai.co.uk/tools/">Tools</a><a class="tlink" href="https://dynamixai.co.uk/pricing/">Pricing</a><a class="tlink" href="https://dynamixai.co.uk/guides/">Guides</a><a class="tlink" href="https://dynamixai.co.uk/about/">About</a><a class="tlink" href="https://dynamixai.co.uk/contact/">Contact</a></div></div>
+<div><span class="label">Legal</span><div class="tlinks"><a class="tlink" href="https://dynamixai.co.uk/privacy/">Privacy</a><a class="tlink" href="https://dynamixai.co.uk/cookies/">Cookies</a><a class="tlink" href="https://dynamixai.co.uk/terms/">Terms</a><a class="tlink" href="https://dynamixai.co.uk/accessibility/">Accessibility</a></div></div>
+<div><span class="label">Talk to us</span><div class="tlinks"><a class="tlink" href="mailto:info@dynamixai.co.uk">Email us</a></div>
+<p class="soft">Enquiries: info@dynamixai.co.uk<br>Help and support: support@dynamixai.co.uk<br>Based in Wigan, working across the UK.</p></div>
+</div>
+<a class="wordmark" href="https://dynamixai.co.uk/" aria-label="DynamixAI home" data-reveal><svg viewBox="10 2 500 160" role="img" aria-label="DynamixAI">
+<defs><linearGradient id="gw" x1="0" x2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#9DB0FF"/></linearGradient>
+<clipPath id="mw"><path d="M698.74,985.83 L-240.20,-780.07 L-1119.62,-312.48 L-180.68,1453.42 Z M705.80,982.07 L-233.14,-783.83 L646.28,-1251.42 L1585.22,514.48 Z"/></clipPath></defs>
+<circle cx="446" cy="66" r="54" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+<path d="M421.5 78 435.5 54H439.5L453.5 78H450L447 72.5H428L425 78ZM429.5 70H445.5L437.5 56ZM465.5 78V54H468.5V78Z" fill="#FFFFFF"/>
+<path d="M26.5 128V86H52.5Q57.7 86 61 86.7Q64.3 87.5 66.2 89.6Q68 91.7 68.8 95.8Q69.5 99.8 69.5 106.5V107.5Q69.5 114 68.8 118Q68 122 66.2 124.2Q64.3 126.4 61 127.2Q57.7 128 52.5 128ZM30.9 123.5H52.5Q56.6 123.5 59.1 123Q61.6 122.5 62.9 121Q64.2 119.4 64.7 116.2Q65.1 113 65.1 107.5V106.5Q65.1 101.9 64.8 99Q64.6 96 63.8 94.3Q63.1 92.6 61.7 91.8Q60.3 91 58 90.8Q55.8 90.5 52.5 90.5H30.9ZM95.1 128V110.5L75.4 86H81.2L97.3 106.6L113.4 86H119.2L99.5 110.5V128ZM126.6 128V86H131.1L166.4 121.5H166.4V86H170.8V128H166.2L131 92.2H130.9V128ZM176.7 128 197.1 86H203L223.5 128H218.4L214 118.4H186.2L181.8 128ZM188.4 114H211.8L200.1 89.5ZM229.4 128V86H236L257.2 120.3L278.1 86H284.6V128H280.2V90.8L259.3 125.2H255.3L233.8 90.8V128ZM293.5 128V86H297.9V128ZM303.7 128 323.7 105.9 305.2 86H311.4L326.7 102.5L341.6 86H347.8L329.9 105.9L350.5 128H344.3L326.8 109.2L310 128Z" fill="url(#gw)" clip-path="url(#mw)"/>
+<path d="M22 146 H352 Q392 146 404 104" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+</svg></a>
+<div class="foot-base">
+<address><span>18 Boswell Place</span><span>Wigan</span><span>WN3 5LR</span><span>United Kingdom</span></address>
+<span>© <span data-year>2026</span> DynamixAI</span>
+</div>
+</div>
+</footer>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Runs the check and shows the results.
+// Runs the check and shows the report.
 // Everything from the server is added with textContent, never innerHTML,
 // so nothing a checked website contains can run as code on this page.
 
@@ -14,9 +14,9 @@
   let siteKey = null;
 
   const GROUPS = [
-    { key: 'urgent', title: 'Costing you customers now', tone: 'urgent' },
-    { key: 'soon', title: 'Fix soon', tone: 'soon' },
-    { key: 'nice', title: 'Nice to have', tone: 'nice' },
+    { key: 'urgent', title: 'Costing you customers now', tally: 'Urgent' },
+    { key: 'soon', title: 'Fix soon', tally: 'Fix soon' },
+    { key: 'nice', title: 'Nice to have', tally: 'Nice to have' },
   ];
 
   function el(tag, text, className) {
@@ -47,6 +47,8 @@
     const script = document.createElement('script');
     script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
     script.async = true;
+    // an ad blocker or a bad connection can stop it loading; say so rather than leave a missing box
+    script.onerror = () => setStatus('The "I\'m human" check didn\'t load. Please refresh the page, or allow challenges.cloudflare.com if you use a blocker.', true);
     document.head.appendChild(script);
   }
 
@@ -60,54 +62,72 @@
   }
 
   function render(report) {
-    const groupsEl = document.getElementById('groups');
-    groupsEl.replaceChildren();
     const s = report.summary || { urgent: 0, soon: 0, nice: 0 };
-    document.getElementById('results-title').textContent = `Results for ${report.site}`;
     const total = s.urgent + s.soon + s.nice;
+    document.getElementById('results-title').textContent = `Results for ${report.site}`;
     document.getElementById('results-summary').textContent = total === 0
       ? 'Good news: your site passed all our checks for the most common problems that cost small businesses customers.'
-      : `We found ${s.urgent} urgent problem${s.urgent === 1 ? '' : 's'}, ${s.soon} to fix soon and ${s.nice} nice-to-have.`;
+      : `We found ${total} thing${total === 1 ? '' : 's'} to look at. Start with anything under "Costing you customers now".`;
 
-    // the box under the results: offer fixes, or more customers if nothing's wrong
-    document.querySelector('.cta h2').textContent = total === 0
-      ? 'Want more customers from your website?'
-      : 'Want these fixed for you?';
-    document.querySelector('.cta p').textContent = total === 0
-      ? 'Your site has the basics right. We help small businesses turn their website into more calls and bookings. Tell us about your business and you\'ll get a free written plan within 48 hours.'
-      : 'We build and look after websites for small businesses. Tell us what you\'d like fixed and you\'ll get a free written quote within 48 hours.';
-    document.querySelector('.cta .button').textContent = total === 0 ? 'Get a free plan' : 'Get a free quote';
+    // three counts at the top
+    const tally = document.getElementById('tally');
+    tally.replaceChildren();
+    GROUPS.forEach((g, i) => {
+      const box = el('div', null, `${g.key} pop`);
+      box.style.setProperty('--i', i);
+      box.appendChild(el('b', String(s[g.key] || 0)));
+      box.appendChild(el('span', g.tally));
+      tally.appendChild(box);
+    });
 
-    for (const group of GROUPS) {
-      const items = (report.findings && report.findings[group.key]) || [];
+    // the findings, grouped, each with its fix
+    const groupsEl = document.getElementById('groups');
+    groupsEl.replaceChildren();
+    let n = 3;
+    for (const g of GROUPS) {
+      const items = (report.findings && report.findings[g.key]) || [];
       if (!items.length) continue;
-      const section = el('section', null, `group ${group.tone}`);
-      section.appendChild(el('h3', group.title));
+      const section = el('section', null, `group ${g.key}`);
+      section.appendChild(el('span', g.title, 'label'));
+      const list = el('div', null, 'findings');
       for (const f of items) {
-        const card = el('article', null, 'finding');
-        card.appendChild(el('h4', f.title));
+        const card = el('article', null, 'finding pop');
+        card.style.setProperty('--i', n);
+        n += 1;
+        card.appendChild(el('h3', f.title));
         card.appendChild(el('p', f.detail));
         const fix = el('p', null, 'fix');
-        fix.appendChild(el('strong', 'How to fix: '));
+        fix.appendChild(el('b', 'How to fix'));
         fix.appendChild(document.createTextNode(f.fix));
         card.appendChild(fix);
-        section.appendChild(card);
+        list.appendChild(card);
       }
+      section.appendChild(list);
       groupsEl.appendChild(section);
     }
 
     if (Array.isArray(report.good) && report.good.length) {
       const section = el('section', null, 'group good');
-      section.appendChild(el('h3', 'What\'s working'));
-      const list = el('ul');
+      section.appendChild(el('span', 'What\'s working', 'label'));
+      const list = el('ul', null, 'good-list');
       report.good.forEach((g) => list.appendChild(el('li', g)));
       section.appendChild(list);
       groupsEl.appendChild(section);
     }
 
+    // the box under the report: offer fixes, or more customers if nothing's wrong
+    document.querySelector('.results .cta h2').textContent = total === 0
+      ? 'Want more customers from your website?'
+      : 'Want these fixed for you?';
+    document.querySelector('.results .cta p').textContent = total === 0
+      ? 'Your site has the basics right. We help small businesses turn their website into more calls and bookings. Tell us about your business and you\'ll get a free written plan within 48 hours.'
+      : 'We build and look after websites for small businesses. Tell us what you\'d like fixed and you\'ll get a free written quote within 48 hours.';
+    document.querySelector('.results .cta .tlink').textContent = total === 0 ? 'Get a free plan' : 'Get a free quote';
+
     results.hidden = false;
     document.getElementById('results-title').focus({ preventScroll: true });
-    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    results.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   }
 
   form.addEventListener('submit', async (event) => {
@@ -123,7 +143,9 @@
       return;
     }
     button.disabled = true;
-    setStatus('Checking your website. This usually takes 5 to 15 seconds…');
+    button.textContent = 'Checking…';
+    form.classList.add('busy');
+    setStatus('Checking your website. This usually takes 5 to 15 seconds.');
     try {
       const res = await fetch('/api/check', {
         method: 'POST',
@@ -141,10 +163,11 @@
       setStatus('We couldn\'t reach the checker. Please check your connection and try again.', true);
     } finally {
       button.disabled = false;
+      button.textContent = 'Check my website';
+      form.classList.remove('busy');
       resetTurnstile();
     }
   });
 
-  document.getElementById('results-title').setAttribute('tabindex', '-1');
   setUpTurnstile();
 }());

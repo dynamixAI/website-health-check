@@ -6,65 +6,119 @@
 <title>Free Website Health Check for Small Businesses | DynamixAI</title>
 <meta name="description" content="Check your business website for free. Find out in seconds if your domain is about to lapse, browsers show a security warning, or customers can't call you from their phone.">
 <link rel="canonical" href="https://check.dynamixai.co.uk/">
-<link rel="stylesheet" href="/styles.css">
+<meta name="theme-color" content="#04050D">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DynamixAI">
+<meta property="og:title" content="Free Website Health Check for Small Businesses | DynamixAI">
+<meta property="og:description" content="Check your business website for free. Find out in seconds if your domain is about to lapse, browsers show a security warning, or customers can't call you from their phone.">
+<meta property="og:url" content="https://check.dynamixai.co.uk/">
+<meta property="og:image" content="https://dynamixai.co.uk/assets/images/social/link-preview-1200x630.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/images/icons/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/images/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/images/icons/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/assets/fonts/inter-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/jetbrains-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="/assets/css/check.css">
+<script src="/assets/js/site.js" defer></script>
+<script src="/assets/js/ring.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="https://dynamixai.co.uk/">DynamixAI</a>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+<a class="brand" href="https://dynamixai.co.uk/" aria-label="DynamixAI home"><svg viewBox="10 2 500 160" role="img" aria-label="DynamixAI">
+<defs><linearGradient id="gn" x1="0" x2="1"><stop offset="0" stop-color="#9DB0FF"/><stop offset="1" stop-color="#5B78FF"/></linearGradient>
+<clipPath id="mn"><path d="M698.74,985.83 L-240.20,-780.07 L-1119.62,-312.48 L-180.68,1453.42 Z M705.80,982.07 L-233.14,-783.83 L646.28,-1251.42 L1585.22,514.48 Z"/></clipPath></defs>
+<circle cx="446" cy="66" r="54" fill="none" stroke="#9DB0FF" stroke-width="4"/>
+<path d="M421.5 78 435.5 54H439.5L453.5 78H450L447 72.5H428L425 78ZM429.5 70H445.5L437.5 56ZM465.5 78V54H468.5V78Z" fill="#9DB0FF"/>
+<path d="M26.5 128V86H52.5Q57.7 86 61 86.7Q64.3 87.5 66.2 89.6Q68 91.7 68.8 95.8Q69.5 99.8 69.5 106.5V107.5Q69.5 114 68.8 118Q68 122 66.2 124.2Q64.3 126.4 61 127.2Q57.7 128 52.5 128ZM30.9 123.5H52.5Q56.6 123.5 59.1 123Q61.6 122.5 62.9 121Q64.2 119.4 64.7 116.2Q65.1 113 65.1 107.5V106.5Q65.1 101.9 64.8 99Q64.6 96 63.8 94.3Q63.1 92.6 61.7 91.8Q60.3 91 58 90.8Q55.8 90.5 52.5 90.5H30.9ZM95.1 128V110.5L75.4 86H81.2L97.3 106.6L113.4 86H119.2L99.5 110.5V128ZM126.6 128V86H131.1L166.4 121.5H166.4V86H170.8V128H166.2L131 92.2H130.9V128ZM176.7 128 197.1 86H203L223.5 128H218.4L214 118.4H186.2L181.8 128ZM188.4 114H211.8L200.1 89.5ZM229.4 128V86H236L257.2 120.3L278.1 86H284.6V128H280.2V90.8L259.3 125.2H255.3L233.8 90.8V128ZM293.5 128V86H297.9V128ZM303.7 128 323.7 105.9 305.2 86H311.4L326.7 102.5L341.6 86H347.8L329.9 105.9L350.5 128H344.3L326.8 109.2L310 128Z" fill="url(#gn)" clip-path="url(#mn)"/>
+<path d="M22 146 H352 Q392 146 404 104" fill="none" stroke="#9DB0FF" stroke-width="4" stroke-linecap="round"/>
+</svg></a>
+<button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><span class="txt">Menu</span><span class="bars" aria-hidden="true"></span></button>
 </header>
-
+<nav class="menu-panel" id="menu" aria-label="Main">
+<ol><li><a href="https://dynamixai.co.uk/what-we-do/">What we do</a></li><li><a href="https://dynamixai.co.uk/tools/">Tools</a></li><li><a href="https://dynamixai.co.uk/pricing/">Pricing</a></li><li><a href="https://dynamixai.co.uk/guides/">Guides</a></li><li><a href="https://dynamixai.co.uk/about/">About</a></li><li><a href="https://dynamixai.co.uk/contact/">Contact</a></li><li><a href="/" aria-current="page">Website Health Check</a></li></ol>
+<div class="menu-foot"><a href="mailto:info@dynamixai.co.uk">info@dynamixai.co.uk ↗</a><span>DynamixAI</span></div>
+</nav>
 <main id="main">
-  <section class="hero">
-    <p class="label">Free tool</p>
-    <h1>Website Health Check</h1>
-    <p class="lead">Find out in seconds if your website is quietly losing you customers. No sign-up, and nothing is stored.</p>
+<section class="stage page-head">
+<div class="lamp" aria-hidden="true"></div><div class="beam" aria-hidden="true"></div>
+<div class="wrap">
+<span class="label" data-reveal>Free tool</span>
+<h1 class="h1 split">Is your website quietly losing you customers?</h1>
+<p class="lead" data-reveal>Type in your web address. In seconds you'll see what's costing you calls and bookings, and how to fix each one. No sign-up, and nothing is stored.</p>
+<form id="check-form" class="check-form" novalidate data-reveal>
+<label for="url">Your website address</label>
+<div class="check-row">
+<input id="url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="yourbusiness.co.uk" maxlength="270" required>
+<button id="go" class="btn primary" type="submit">Check my website</button>
+</div>
+<div id="turnstile" class="turnstile"></div>
+<p id="status" class="check-status" role="status" aria-live="polite"></p>
+</form>
+</div>
+</section>
 
-    <form id="check-form" class="check" novalidate>
-      <label for="url">Your website address</label>
-      <div class="row">
-        <input id="url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false"
-               placeholder="yourbusiness.co.uk" maxlength="270" required>
-        <button id="go" type="submit">Check my website</button>
-      </div>
-      <div id="turnstile" class="turnstile"></div>
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-    </form>
-  </section>
+<section id="results" class="band band-top results" hidden aria-labelledby="results-title">
+<div class="wrap">
+<div class="results-head">
+<span class="label">Your report</span>
+<h2 class="h2" id="results-title" tabindex="-1"></h2>
+<p class="lead" id="results-summary"></p>
+</div>
+<div class="tally" id="tally"></div>
+<div id="groups"></div>
+<div class="cta">
+<h2 class="h2">Want these fixed for you?</h2>
+<p>We build and look after websites for small businesses. Tell us what you'd like fixed and you'll get a free written quote within 48 hours.</p>
+<div class="tlinks"><a class="tlink" href="https://dynamixai.co.uk/contact/">Get a free quote</a></div>
+</div>
+</div>
+</section>
 
-  <section id="results" class="results" hidden aria-labelledby="results-title">
-    <h2 id="results-title"></h2>
-    <p id="results-summary" class="lead"></p>
-    <div id="groups"></div>
-    <div class="cta">
-      <h2>Want these fixed for you?</h2>
-      <p>We build and look after websites for small businesses. Tell us what you'd like fixed and you'll get a free written quote within 48 hours.</p>
-      <a class="button" href="https://dynamixai.co.uk/contact/">Get a free quote</a>
-    </div>
-  </section>
-
-  <section class="what">
-    <h2>What we check</h2>
-    <ul>
-      <li>Whether your web address is still registered, and when it expires</li>
-      <li>Whether browsers show a security warning or a broken padlock</li>
-      <li>Whether your site works with and without www, and always uses the secure version</li>
-      <li>Whether your address sends visitors to someone else's website</li>
-      <li>Holding pages such as "coming soon" or "domain for sale"</li>
-      <li>Whether Google is blocked from your site</li>
-      <li>Whether emails to your address will actually arrive</li>
-      <li>Phone numbers customers can tap, contact options, your address and an out-of-date footer</li>
-      <li>Old versions of WordPress that put your site at risk</li>
-      <li>Whether your site fits on phones, shows properly in Google and has a picture when shared</li>
-      <li>A privacy policy link if you collect people's details</li>
-      <li>Email records that stop scammers pretending to be you</li>
-    </ul>
-    <p class="small">We look at your homepage the same way a visitor's browser would, plus your robots.txt file and the www and http versions of your address. Read <a href="/about.html">how the check works and what we keep</a>.</p>
-  </section>
+<section class="band" aria-labelledby="what-t">
+<div class="wrap two">
+<div>
+<span class="label" data-reveal>What we check</span>
+<h2 class="h2 split" id="what-t">The problems that quietly cost small businesses customers</h2>
+<p class="lead" data-reveal>We look at your homepage the same way a visitor's browser does, plus your robots.txt file and the www and http versions of your address. Read <a href="/about.html">how the check works and what we keep</a>.</p>
+</div>
+<ul class="checks" data-reveal>
+<li><b>Your web address</b><span>Whether it's still registered, when it expires, and whether it sends visitors somewhere else</span></li>
+<li><b>Security</b><span>Browser security warnings, a broken padlock, and whether visitors always get the secure version</span></li>
+<li><b>Both versions</b><span>Whether your site works with and without www</span></li>
+<li><b>Google</b><span>Holding pages, whether Google is blocked, your title and description, and a picture when shared</span></li>
+<li><b>Getting in touch</b><span>Phone numbers customers can tap, contact options, your address, and whether emails to you arrive</span></li>
+<li><b>Up to date</b><span>Old versions of WordPress, an out-of-date footer, and pages that don't fit phones</span></li>
+<li><b>Trust</b><span>A privacy policy if you collect details, and email records that stop scammers pretending to be you</span></li>
+</ul>
+</div>
+</section>
 </main>
-
 <footer class="foot">
-  <p>A free tool from <a href="https://dynamixai.co.uk/">DynamixAI</a>. Simple tools and modern websites for small businesses.</p>
+<div class="wrap">
+<div class="foot-top">
+<div><span class="label">Explore</span><div class="tlinks"><a class="tlink" href="https://dynamixai.co.uk/what-we-do/">What we do</a><a class="tlink" href="https://dynamixai.co.uk/tools/">Tools</a><a class="tlink" href="https://dynamixai.co.uk/pricing/">Pricing</a><a class="tlink" href="https://dynamixai.co.uk/guides/">Guides</a><a class="tlink" href="https://dynamixai.co.uk/about/">About</a><a class="tlink" href="https://dynamixai.co.uk/contact/">Contact</a></div></div>
+<div><span class="label">Legal</span><div class="tlinks"><a class="tlink" href="https://dynamixai.co.uk/privacy/">Privacy</a><a class="tlink" href="https://dynamixai.co.uk/cookies/">Cookies</a><a class="tlink" href="https://dynamixai.co.uk/terms/">Terms</a><a class="tlink" href="https://dynamixai.co.uk/accessibility/">Accessibility</a></div></div>
+<div><span class="label">Talk to us</span><div class="tlinks"><a class="tlink" href="mailto:info@dynamixai.co.uk">Email us</a></div>
+<p class="soft">Enquiries: info@dynamixai.co.uk<br>Help and support: support@dynamixai.co.uk<br>Based in Wigan, working across the UK.</p></div>
+</div>
+<a class="wordmark" href="https://dynamixai.co.uk/" aria-label="DynamixAI home" data-reveal><svg viewBox="10 2 500 160" role="img" aria-label="DynamixAI">
+<defs><linearGradient id="gw" x1="0" x2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#9DB0FF"/></linearGradient>
+<clipPath id="mw"><path d="M698.74,985.83 L-240.20,-780.07 L-1119.62,-312.48 L-180.68,1453.42 Z M705.80,982.07 L-233.14,-783.83 L646.28,-1251.42 L1585.22,514.48 Z"/></clipPath></defs>
+<circle cx="446" cy="66" r="54" fill="none" stroke="#FFFFFF" stroke-width="4"/>
+<path d="M421.5 78 435.5 54H439.5L453.5 78H450L447 72.5H428L425 78ZM429.5 70H445.5L437.5 56ZM465.5 78V54H468.5V78Z" fill="#FFFFFF"/>
+<path d="M26.5 128V86H52.5Q57.7 86 61 86.7Q64.3 87.5 66.2 89.6Q68 91.7 68.8 95.8Q69.5 99.8 69.5 106.5V107.5Q69.5 114 68.8 118Q68 122 66.2 124.2Q64.3 126.4 61 127.2Q57.7 128 52.5 128ZM30.9 123.5H52.5Q56.6 123.5 59.1 123Q61.6 122.5 62.9 121Q64.2 119.4 64.7 116.2Q65.1 113 65.1 107.5V106.5Q65.1 101.9 64.8 99Q64.6 96 63.8 94.3Q63.1 92.6 61.7 91.8Q60.3 91 58 90.8Q55.8 90.5 52.5 90.5H30.9ZM95.1 128V110.5L75.4 86H81.2L97.3 106.6L113.4 86H119.2L99.5 110.5V128ZM126.6 128V86H131.1L166.4 121.5H166.4V86H170.8V128H166.2L131 92.2H130.9V128ZM176.7 128 197.1 86H203L223.5 128H218.4L214 118.4H186.2L181.8 128ZM188.4 114H211.8L200.1 89.5ZM229.4 128V86H236L257.2 120.3L278.1 86H284.6V128H280.2V90.8L259.3 125.2H255.3L233.8 90.8V128ZM293.5 128V86H297.9V128ZM303.7 128 323.7 105.9 305.2 86H311.4L326.7 102.5L341.6 86H347.8L329.9 105.9L350.5 128H344.3L326.8 109.2L310 128Z" fill="url(#gw)" clip-path="url(#mw)"/>
+<path d="M22 146 H352 Q392 146 404 104" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+</svg></a>
+<div class="foot-base">
+<address><span>18 Boswell Place</span><span>Wigan</span><span>WN3 5LR</span><span>United Kingdom</span></address>
+<span>© <span data-year>2026</span> DynamixAI</span>
+</div>
+</div>
 </footer>
 </body>
 </html>

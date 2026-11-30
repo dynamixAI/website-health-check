@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512">
+<title>DynamixAI</title>
+<defs><clipPath id="m"><path d="M526.82,944.36 L-412.12,-821.54 L-1292.42,-353.48 L-353.48,1412.42 Z M532.12,941.54 L-406.82,-824.36 L473.48,-1292.42 L1412.42,473.48 Z"/></clipPath></defs>
+<rect width="120" height="120" rx="26" fill="#0C0920"/>
+<circle cx="60" cy="60" r="46" fill="none" stroke="#8B7BFF" stroke-width="6"/>
+<path d="M29.8 77 49.1 44H54.6L73.8 77H69L64.9 69.4H38.8L34.6 77ZM40.8 66H62.8L51.8 46.8ZM83.3 77V44H87.4V77Z" fill="#C26BFF" clip-path="url(#m)" transform="translate(60 60) scale(.88) translate(-60 -60)"/>
+</svg>
