@@ -17,7 +17,7 @@
    npm run deploy
    ```
 
-5. In the Cloudflare dashboard open the Worker, go to **Settings → Domains & Routes**, and add the custom domain `check.dynamixai.co.uk`.
+The address `check.dynamixai.co.uk` is set in `wrangler.toml` under `routes`, so Cloudflare connects it and issues the certificate on deploy. The `workers.dev` address and preview links are turned off there too, so the checker has only one way in.
 
 ## Every release
 

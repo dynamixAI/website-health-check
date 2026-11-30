@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { buildReport } from '../src/lib/findings.js';
+import { buildReport, sharedPlatform } from '../src/lib/findings.js';
 
 const NOW = new Date('2026-11-30T12:00:00Z');
 const ids = (list) => list.map((f) => f.id);
 const okFacts = {
   title: 'Smith Plumbing', description: 'Plumber in Wigan', hasViewport: true, noindex: false,
-  telLinks: 1, emails: ['info@smith.co.uk'], freeEmails: [], hasForm: true, copyrightYear: 2026, sampleText: '',
+  telLinks: 1, emails: ['info@smith.co.uk'], freeEmails: [], hasForm: true, copyrightYear: 2026,
+  sampleText: 'Smith Plumbing, your local plumber in Wigan. '.repeat(10),
 };
 const base = {
   host: 'smith.co.uk',
@@ -88,6 +89,39 @@ describe('buildReport', () => {
   it('treats an error page as urgent', () => {
     const r = buildReport({ ...base, page: { ...base.page, status: 503 } });
     expect(ids(r.findings.urgent)).toContain('site-error');
+  });
+
+  it('spots free builder addresses and skips the builder\'s own domain checks', () => {
+    expect(sharedPlatform('bookingtophails.square.site')).toBe('square.site');
+    expect(sharedPlatform('square.site')).toBe(null);
+    expect(sharedPlatform('smith.co.uk')).toBe(null);
+    const r = buildReport({
+      ...base,
+      host: 'nails.square.site',
+      domain: { known: true, registered: true, expires: '2026-12-05T00:00:00Z' },
+      page: { ...base.page, finalUrl: 'https://nails.square.site/' },
+      email: { hasMx: true, hasSpf: false, hasDmarc: false },
+      facts: { ...okFacts, freeEmails: ['nails@gmail.com'] },
+    });
+    expect(ids(r.findings.soon)).toContain('free-address');
+    expect(ids(r.findings.urgent)).not.toContain('domain-expiring');
+    expect(ids(r.findings.nice)).not.toContain('email-security');
+    expect(r.good.join(' ')).not.toContain('registered until');
+    const freeEmail = r.findings.soon.find((f) => f.id === 'free-email');
+    expect(freeEmail.fix).not.toContain('square.site');
+  });
+
+  it('does not claim missing contact details on a page built by JavaScript', () => {
+    const r = buildReport({ ...base, facts: { ...okFacts, telLinks: 0, hasForm: false, emails: [], sampleText: 'Loading' } });
+    expect(ids(r.findings.soon)).not.toContain('no-tap-to-call');
+    expect(ids(r.findings.soon)).not.toContain('no-contact');
+    expect(ids(r.findings.nice)).toContain('needs-javascript');
+  });
+
+  it('still flags missing contact details on a normal page', () => {
+    const r = buildReport({ ...base, facts: { ...okFacts, telLinks: 0, hasForm: false, emails: [] } });
+    expect(ids(r.findings.soon)).toEqual(expect.arrayContaining(['no-tap-to-call', 'no-contact']));
+    expect(ids(r.findings.nice)).not.toContain('needs-javascript');
   });
 
   it('explains a registered domain that points nowhere', () => {

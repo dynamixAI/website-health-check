@@ -16,6 +16,24 @@ export function isHoldingPage(facts) {
   return HOLDING_PAGE.test(`${facts.title} ${facts.description}`) || HOLDING_PAGE.test(facts.sampleText || '');
 }
 
+// Free addresses from website builders and hosts. A site at name.square.site
+// doesn't own square.site, so its expiry and email records aren't the owner's.
+export const SHARED_HOSTS = [
+  'square.site', 'wixsite.com', 'squarespace.com', 'weebly.com', 'wordpress.com', 'godaddysites.com',
+  'business.site', 'webflow.io', 'carrd.co', 'github.io', 'netlify.app', 'vercel.app', 'pages.dev',
+  'workers.dev', 'blogspot.com', 'myshopify.com', 'jimdosite.com', 'site123.me', 'ueniweb.com',
+  'mystrikingly.com', 'yolasite.com', 'webnode.page', 'framer.website', 'hostinger.site',
+];
+
+// Returns the platform's own domain (e.g. 'square.site') or null
+export function sharedPlatform(host) {
+  return SHARED_HOSTS.find((p) => host.endsWith(`.${p}`)) || null;
+}
+
+// Below this much visible text, the page is probably built by JavaScript
+// and we can't fairly judge its contact details
+const THIN_TEXT = 200;
+
 const item = (id, title, detail, fix) => ({ id, title, detail, fix });
 
 // input:
@@ -33,9 +51,14 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, n
   const nice = [];
   const good = [];
 
-  // the domain itself
-  const gone = (domain && domain.known && domain.registered === false) || (dns && dns.noSuchDomain);
-  if (gone) {
+  // the domain itself; skipped for free builder addresses, which aren't the owner's
+  const platform = sharedPlatform(host);
+  const gone = !platform && ((domain && domain.known && domain.registered === false) || (dns && dns.noSuchDomain));
+  if (platform) {
+    soon.push(item('free-address', 'You don\'t have your own web address',
+      `Your site lives at ${host}, an address belonging to ${platform}. It's harder to remember and looks less established than a name of your own.`,
+      'Buy your own domain, such as a .co.uk, for around £10 a year and point it at your site.'));
+  } else if (gone) {
     urgent.push(item('domain-gone', 'Your web address no longer exists',
       `${host} isn't registered to anyone at the moment, so nobody can reach your site, and emails to that address will bounce.`,
       'Re-register it as soon as you can, before someone else buys it.'));
@@ -82,8 +105,8 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, n
         'Ask your developer to check where your homepage redirects.'));
     } else if (page && page.problem === 'no-address') {
       urgent.push(item('no-address', 'Your web address doesn\'t point to a website',
-        `${host} is registered, but it isn't connected to any website.`,
-        'Ask whoever manages your domain to point it at your website.'));
+        platform ? `Nothing is published at ${host} at the moment.` : `${host} is registered, but it isn't connected to any website.`,
+        platform ? 'Check your website builder account and republish the site.' : 'Ask whoever manages your domain to point it at your website.'));
     } else if (page && page.problem === 'redirects') {
       urgent.push(item('redirect-loop', 'Your site keeps redirecting',
         'Your homepage redirects too many times, so browsers give up.',
@@ -120,14 +143,19 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, n
     }
 
     // fix soon
-    if (facts.telLinks === 0) {
+    // a page built by JavaScript looks empty to us, so we don't claim missing contact details
+    const thin = (facts.sampleText || '').length < THIN_TEXT;
+    if (thin) {
+      nice.push(item('needs-javascript', 'Most of your homepage needs JavaScript to appear',
+        'Before JavaScript runs, your homepage is almost empty, so we couldn\'t check your phone number or contact details. Some search engines see it the same way.',
+        'Make sure your business name, what you do, your area and your phone number are in the page text. Your website builder\'s SEO settings can help.'));
+    } else if (facts.telLinks === 0) {
       soon.push(item('no-tap-to-call', 'No tap-to-call phone number',
         'On a phone, customers can\'t tap your number to ring you.',
         'Make your phone number a tap-to-call link.'));
-    } else {
-      good.push('Customers can tap your phone number to call you.');
     }
-    if (!facts.hasForm && facts.emails.length === 0) {
+    if (facts.telLinks > 0) good.push('Customers can tap your phone number to call you.');
+    if (!thin && !facts.hasForm && facts.emails.length === 0) {
       soon.push(item('no-contact', 'No easy way to contact you',
         'There\'s no contact form or email address on your homepage.',
         'Add a short contact form or a clear email address.'));
@@ -135,7 +163,7 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, n
     if (facts.freeEmails.length > 0) {
       soon.push(item('free-email', 'Your contact email looks less professional',
         `Your site shows ${facts.freeEmails[0]}. An address on your own domain builds more trust.`,
-        `Set up an address like info@${registeredDomain(host)}.`));
+        platform ? 'Get your own domain, then set up an address on it, such as info@yourbusiness.co.uk.' : `Set up an address like info@${registeredDomain(host)}.`));
     }
     const year = now.getUTCFullYear();
     if (facts.copyrightYear && facts.copyrightYear < year - 1) {
@@ -168,7 +196,7 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, n
   }
 
   // email security, only worth flagging if the domain receives email
-  if (!gone && email && email.hasMx) {
+  if (!gone && !platform && email && email.hasMx) {
     if (email.hasSpf === false || email.hasDmarc === false) {
       nice.push(item('email-security', 'Your emails are easier to fake',
         'Your domain is missing records that stop scammers sending emails pretending to be you, and that help your emails avoid spam folders.',

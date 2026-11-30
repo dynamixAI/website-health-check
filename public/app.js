@@ -69,6 +69,15 @@
       ? 'Good news: we didn\'t find any problems.'
       : `We found ${s.urgent} urgent problem${s.urgent === 1 ? '' : 's'}, ${s.soon} to fix soon and ${s.nice} nice-to-have.`;
 
+    // the box under the results: offer fixes, or more customers if nothing's wrong
+    document.querySelector('.cta h2').textContent = total === 0
+      ? 'Want more customers from your website?'
+      : 'Want these fixed for you?';
+    document.querySelector('.cta p').textContent = total === 0
+      ? 'Your site has the basics right. We help small businesses turn their website into more calls and bookings. Tell us about your business and you\'ll get a free written plan within 48 hours.'
+      : 'We build and look after websites for small businesses. Tell us what you\'d like fixed and you\'ll get a free written quote within 48 hours.';
+    document.querySelector('.cta .button').textContent = total === 0 ? 'Get a free plan' : 'Get a free quote';
+
     for (const group of GROUPS) {
       const items = (report.findings && report.findings[group.key]) || [];
       if (!items.length) continue;
