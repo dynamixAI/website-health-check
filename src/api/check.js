@@ -137,7 +137,7 @@ export async function handleCheck(request, env = {}, deps = {}) {
   // only our own page may call this from a browser
   const origin = request.headers.get('origin');
   if (origin) {
-    let sameSite = false;
+    let sameSite;
     try {
       sameSite = new URL(origin).host === new URL(request.url).host;
     } catch {

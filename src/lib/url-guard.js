@@ -46,6 +46,7 @@ export function normaliseInput(raw) {
   if (!text) throw new InputError('Please enter a web address.');
   if (text.length > MAX_INPUT_LENGTH + 20) throw new InputError('That web address is too long.');
   // no spaces, control characters or backslashes anywhere
+  // eslint-disable-next-line no-control-regex -- matching control characters is the point
   if (/[\s\u0000-\u001f\u007f\\]/.test(text)) throw new InputError('That web address has characters we can\'t check.');
 
   // add https:// when the visitor left it off

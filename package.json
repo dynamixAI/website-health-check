@@ -6,15 +6,20 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "deploy": "npm test && wrangler deploy",
+    "check": "npm run lint && npm test",
+    "deploy": "npm run lint && npm test && wrangler deploy",
     "audit": "npm audit --audit-level=high"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
     "vitest": "5.1.2",
     "wrangler": "4.169.1"
   }

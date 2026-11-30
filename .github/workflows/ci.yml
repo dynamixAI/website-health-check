@@ -21,6 +21,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npm audit --audit-level=high
       - run: npx wrangler deploy --dry-run --outdir dist
