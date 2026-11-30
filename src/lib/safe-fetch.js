@@ -98,6 +98,11 @@ export async function safeFetch(startUrl, options = {}) {
     chain.push({ url: current.url, status: res.status });
 
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+      // used to see where plain http sends people, without following it
+      if (options.stopAtRedirect) {
+        await res.body?.cancel().catch(() => {});
+        return { finalUrl: current.url, status: res.status, location: res.headers.get('location'), headers: {}, body: '', truncated: false, chain, timeMs: now() - started };
+      }
       if (hop === maxRedirects) throw new FetchProblem('redirects', 'The site redirects too many times.');
       const location = res.headers.get('location');
       await res.body?.cancel().catch(() => {});

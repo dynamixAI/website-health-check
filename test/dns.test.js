@@ -53,6 +53,11 @@ describe('emailRecords', () => {
     await expect(emailRecords('example.com', { fetchImpl })).resolves.toEqual({ hasMx: true, hasSpf: false, hasDmarc: false });
   });
 
+  it('treats a null MX record as no email', async () => {
+    const fetchImpl = fakeNet({ dns: { 'example.com': { MX: ['0 .'], TXT: [] } } });
+    await expect(emailRecords('example.com', { fetchImpl })).resolves.toMatchObject({ hasMx: false });
+  });
+
   it('says unknown when the lookup service fails', async () => {
     const fetchImpl = async () => { throw new Error('down'); };
     await expect(emailRecords('example.com', { fetchImpl })).resolves.toEqual({ hasMx: null, hasSpf: null, hasDmarc: null });

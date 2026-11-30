@@ -9,7 +9,8 @@ import { resolvePublicHost, emailRecords, UnsafeHostError } from '../lib/dns.js'
 import { safeFetch, FetchProblem } from '../lib/safe-fetch.js';
 import { domainInfo, registeredDomain } from '../lib/rdap.js';
 import { extractFacts } from '../lib/html-facts.js';
-import { buildReport } from '../lib/findings.js';
+import { buildReport, sharedPlatform } from '../lib/findings.js';
+import { blocksWholeSite } from '../lib/robots.js';
 import { verifyTurnstile } from '../lib/turnstile.js';
 
 export const MAX_BODY_BYTES = 4096;
@@ -49,6 +50,40 @@ async function underLimit(limiter, key, env) {
   }
 }
 
+// Follow-up checks once the homepage has loaded: the www version, the plain http
+// version and robots.txt. They run side by side with small limits, so a whole check
+// stays under Cloudflare's 50 outside requests (see docs/security.md).
+export async function extraChecks(host, finalUrl, { fetchImpl, resolveImpl }) {
+  const apex = registeredDomain(host);
+  const platform = sharedPlatform(host);
+  const small = { fetchImpl, resolveImpl, timeoutMs: 5000, maxBytes: 2000 };
+  const tasks = [];
+
+  // www and non-www should both work; builder addresses don't have a www version
+  if (!platform && (host === apex || host === `www.${apex}`)) {
+    const alt = host === apex ? `www.${apex}` : apex;
+    tasks.push(safeFetch(`https://${alt}/`, { ...small, maxRedirects: 2 })
+      .then((r) => ({ www: { host: alt, ok: r.status < 400 } }))
+      // a slow or refused-as-unsafe reply isn't proof it's broken, so we say nothing
+      .catch((err) => ({ www: { host: alt, ok: ['timeout', 'unsafe'].includes(err.kind) ? null : false } })));
+  }
+
+  // plain http should send people to https; we only look at the first reply
+  if (!platform) {
+    tasks.push(safeFetch(`http://${host}/`, { ...small, stopAtRedirect: true })
+      .then((r) => ({ http: { servesPage: r.status >= 200 && r.status < 300 } }))
+      .catch(() => ({ http: { servesPage: false } })));
+  }
+
+  // robots.txt on the host the visitor actually ends up on
+  const finalHost = new URL(finalUrl).hostname;
+  tasks.push(safeFetch(`https://${finalHost}/robots.txt`, { ...small, maxRedirects: 1, maxBytes: 50_000 })
+    .then((r) => ({ robotsBlocked: r.status === 200 && blocksWholeSite(r.body) }))
+    .catch(() => ({ robotsBlocked: false })));
+
+  return Object.assign({}, ...(await Promise.all(tasks)));
+}
+
 // Runs every check for one host and builds the report
 export async function runChecks(host, url, deps = {}) {
   const { fetchImpl = fetch, now = () => new Date(), resolveImpl = resolvePublicHost } = deps;
@@ -70,12 +105,14 @@ export async function runChecks(host, url, deps = {}) {
   let page = null;
   let httpPage = null;
   let facts = null;
+  let extras = {};
   if (!dnsResult.exists) page = { ok: false, problem: 'no-address' };
   if (dnsResult.exists) {
     try {
       const res = await safeFetch(url, { fetchImpl, resolveImpl });
       page = { ok: true, status: res.status, finalUrl: res.finalUrl, timeMs: res.timeMs };
       facts = extractFacts(res.body, { now: now() });
+      if (res.status < 400) extras = await extraChecks(host, res.finalUrl, { fetchImpl, resolveImpl });
     } catch (err) {
       if (!(err instanceof FetchProblem)) throw err;
       page = { ok: false, problem: err.kind };
@@ -91,7 +128,7 @@ export async function runChecks(host, url, deps = {}) {
     }
   }
 
-  return buildReport({ host, dns: dnsResult, domain, page, httpPage, facts, email, now: now() });
+  return buildReport({ host, dns: dnsResult, domain, page, httpPage, facts, email, extras, now: now() });
 }
 
 export async function handleCheck(request, env = {}, deps = {}) {

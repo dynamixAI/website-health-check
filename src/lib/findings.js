@@ -30,6 +30,10 @@ export function sharedPlatform(host) {
   return SHARED_HOSTS.find((p) => host.endsWith(`.${p}`)) || null;
 }
 
+// Older than this counts as out of date: WordPress 6.4 came out in November 2023,
+// and Drupal 7 to 9 no longer get security fixes
+const OLD_CMS = { WordPress: (v) => v.major < 6 || (v.major === 6 && v.minor < 4), Drupal: (v) => v.major < 10 };
+
 // Below this much visible text, the page is probably built by JavaScript
 // and we can't fairly judge its contact details
 const THIN_TEXT = 200;
@@ -44,8 +48,9 @@ const item = (id, title, detail, fix) => ({ id, title, detail, fix });
 //   httpPage    the plain http result, only tried when https failed
 //   facts       from extractFacts, or null
 //   email       { hasMx, hasSpf, hasDmarc }
+//   extras      { www: { host, ok }, http: { servesPage }, robotsBlocked } from the follow-up checks
 //   now         Date
-export function buildReport({ host, dns, domain, page, httpPage, facts, email, now = new Date() }) {
+export function buildReport({ host, dns, domain, page, httpPage, facts, email, extras = {}, now = new Date() }) {
   const urgent = [];
   const soon = [];
   const nice = [];
@@ -149,10 +154,14 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, n
       nice.push(item('needs-javascript', 'Most of your homepage needs JavaScript to appear',
         'Before JavaScript runs, your homepage is almost empty, so we couldn\'t check your phone number or contact details. Some search engines see it the same way.',
         'Make sure your business name, what you do, your area and your phone number are in the page text. Your website builder\'s SEO settings can help.'));
-    } else if (facts.telLinks === 0) {
-      soon.push(item('no-tap-to-call', 'No tap-to-call phone number',
-        'On a phone, customers can\'t tap your number to ring you.',
+    } else if (facts.telLinks === 0 && facts.phoneText) {
+      soon.push(item('no-tap-to-call', 'Customers can\'t tap your number to call',
+        `Your number (${facts.phoneText}) is on the page, but on a phone people can't tap it to ring you. They have to copy it, and many won't.`,
         'Make your phone number a tap-to-call link.'));
+    } else if (facts.telLinks === 0) {
+      soon.push(item('no-phone', 'No phone number on your homepage',
+        'We couldn\'t see a phone number, so customers who want to ring you have to go looking.',
+        'Put your number near the top of the page as a tap-to-call link.'));
     }
     if (facts.telLinks > 0) good.push('Customers can tap your phone number to call you.');
     if (!thin && !facts.hasForm && facts.emails.length === 0) {
@@ -177,7 +186,38 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, n
         'Ask your developer to make the site mobile-friendly.'));
     }
 
+    if (facts.mixedContent > 0 && (page.finalUrl || '').startsWith('https://')) {
+      soon.push(item('mixed-content', 'Your padlock is broken',
+        'Some images, scripts or styles on your homepage load over an insecure connection, so browsers may show the site as "Not fully secure" or hide those parts.',
+        'Ask your developer to load everything over https.'));
+    }
+    if (facts.cms && OLD_CMS[facts.cms.name] && OLD_CMS[facts.cms.name](facts.cms)) {
+      soon.push(item('old-cms', `Your site runs an old version of ${facts.cms.name}`,
+        `Your homepage says it uses ${facts.cms.name} ${facts.cms.version}. Out-of-date sites are one of the most common ways small business websites get hacked.`,
+        `Ask your developer to update ${facts.cms.name}, your theme and your plugins, and to keep them updated.`));
+    }
+    if (facts.hasForm && !facts.hasPrivacy) {
+      soon.push(item('no-privacy', 'No privacy policy link',
+        'Your site has a form that collects people\'s details, but we couldn\'t see a link to a privacy policy. UK data protection rules expect you to explain how you use those details.',
+        'Add a short privacy policy page and link to it from your footer and your form.'));
+    }
+
     // nice to have
+    if (!thin && !facts.hasAddress && (host.endsWith('.uk') || facts.phoneText)) {
+      nice.push(item('no-location', 'No address or postcode on your homepage',
+        'Google uses your address to decide who sees you in local "near me" searches. If you work from home, your town and the areas you cover still help.',
+        'Add your address, or your town and postcode, and keep it the same as your Google Business Profile.'));
+    }
+    if (!facts.shareImage) {
+      nice.push(item('no-share-image', 'No picture when your site is shared',
+        'When someone shares your site on Facebook or WhatsApp, no picture appears with the link, so it\'s easy to scroll past.',
+        'Ask your developer to add a sharing image (an og:image tag).'));
+    }
+    if (facts.images >= 3 && facts.missingAlt * 2 > facts.images) {
+      nice.push(item('missing-alt', 'Most of your images have no description',
+        'Screen readers used by blind and partially sighted visitors can\'t describe them, and Google can\'t tell what they show.',
+        'Add a short description (alt text) to each image.'));
+    }
     if (!facts.title) {
       nice.push(item('no-title', 'Your homepage has no title',
         'The title is the headline Google shows in search results.',
@@ -193,6 +233,36 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, n
         `It took ${(page.timeMs / 1000).toFixed(1)} seconds for your server to send the page.`,
         'Ask your host about faster hosting or caching.'));
     }
+  }
+
+  // follow-up checks, only run when the homepage loaded
+  if (loaded) {
+    if (extras.www && extras.www.ok === false) {
+      urgent.push(item('www-broken', `${extras.www.host} doesn't work`,
+        `People who type ${extras.www.host} get an error instead of your site. Lots of people still add www, or leave it off.`,
+        'Ask whoever manages your domain to make both versions work, with one sending visitors to the other.'));
+    } else if (extras.www && extras.www.ok) {
+      good.push(`Your site works with and without www.`);
+    }
+    if (extras.http && extras.http.servesPage) {
+      soon.push(item('no-https-redirect', 'Your site also opens without the padlock',
+        `Anyone who types http://${host} sees your site marked "Not secure", because it doesn't send them to the secure version.`,
+        'Ask your host to send every http visit to https.'));
+    }
+    if (extras.robotsBlocked) {
+      urgent.push(item('robots-blocked', 'Your site tells Google to stay away',
+        'Your robots.txt file blocks search engines from your whole site, so it can drop out of Google completely. This is often left behind by mistake after a site is built.',
+        'Ask your developer to remove the "Disallow: /" line from robots.txt.'));
+    }
+  }
+
+  // emails to an address on the site's own domain will bounce if nothing receives them
+  const apex = registeredDomain(host);
+  const ownEmail = facts && facts.emails.find((e) => e.endsWith(`@${apex}`) || e.endsWith(`.${apex}`));
+  if (!gone && !platform && ownEmail && email && email.hasMx === false) {
+    urgent.push(item('email-bounce', 'Emails to your address are likely to bounce',
+      `Your site shows ${ownEmail}, but ${apex} has no email service set up, so messages from customers probably never reach you.`,
+      'Ask whoever set up your domain to add your email provider\'s MX records, then send yourself a test email.'));
   }
 
   // email security, only worth flagging if the domain receives email

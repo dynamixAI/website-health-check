@@ -58,12 +58,20 @@ export function fakeNet({ routes = {}, dns = {}, rdap = {}, onRequest } = {}) {
   return impl;
 }
 
-// a public site with sensible defaults
+// a public site with sensible defaults: www redirects to the main address,
+// http redirects to https, and robots.txt allows everything
 export function publicSite(host, page, extra = {}) {
   return {
-    routes: { [`https://${host}/`]: () => html(page), ...(extra.routes || {}) },
+    routes: {
+      [`https://${host}/`]: () => html(page),
+      [`https://www.${host}/`]: () => redirect(`https://${host}/`),
+      [`http://${host}/`]: () => redirect(`https://${host}/`),
+      [`https://${host}/robots.txt`]: () => new Response('User-agent: *\nDisallow: /admin/', { headers: { 'content-type': 'text/plain' } }),
+      ...(extra.routes || {}),
+    },
     dns: {
       [host]: { A: ['93.184.216.34'], AAAA: [] },
+      [`www.${host}`]: { A: ['93.184.216.34'], AAAA: [] },
       ...(extra.dns || {}),
     },
     rdap: extra.rdap || { [host]: { expires: '2028-01-01T00:00:00Z' } },

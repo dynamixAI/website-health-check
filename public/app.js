@@ -66,7 +66,7 @@
     document.getElementById('results-title').textContent = `Results for ${report.site}`;
     const total = s.urgent + s.soon + s.nice;
     document.getElementById('results-summary').textContent = total === 0
-      ? 'Good news: we didn\'t find any problems.'
+      ? 'Good news: your site passed all our checks for the most common problems that cost small businesses customers.'
       : `We found ${s.urgent} urgent problem${s.urgent === 1 ? '' : 's'}, ${s.soon} to fix soon and ${s.nice} nice-to-have.`;
 
     // the box under the results: offer fixes, or more customers if nothing's wrong

@@ -17,14 +17,16 @@
   <ul class="small">
     <li>Public domain registration records, to see whether the address is registered and when it expires</li>
     <li>Public DNS records, including email records</li>
-    <li>The homepage only, fetched once per check</li>
+    <li>The homepage, fetched once per check</li>
+    <li>The www and plain http versions of the address, to see that both lead to the site</li>
+    <li>The site's robots.txt file, which tells search engines what they may look at</li>
   </ul>
 
   <h2>What we keep</h2>
   <p class="small">Nothing. We don't store the addresses you check or the results, and we don't use cookies or tracking. Our hosting provider, Cloudflare, keeps short-lived technical logs to protect the service from abuse.</p>
 
   <h2>For website owners</h2>
-  <p class="small">Our checker identifies itself as <code>DynamixAI-WebsiteHealthCheck/1.0</code>. It only requests your homepage when someone asks for a check, and each site can only be checked a limited number of times a minute. It never logs in, submits forms or follows links beyond redirects.</p>
+  <p class="small">Our checker identifies itself as <code>DynamixAI-WebsiteHealthCheck/1.0</code>. It only requests your homepage, robots.txt and the www and http versions of your address when someone asks for a check, and each site can only be checked a limited number of times a minute. It never logs in, submits forms or follows links beyond redirects.</p>
 
   <h2>Fair use</h2>
   <p class="small">Please only check websites you own or have a reason to check. Automated or bulk use isn't allowed. Results are a guide, not a guarantee, and aren't professional advice.</p>

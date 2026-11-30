@@ -58,7 +58,8 @@ export async function emailRecords(domain, opts = {}) {
     safe(`_dmarc.${domain}`, 'TXT'),
   ]);
   return {
-    hasMx: mx === null ? null : mx.length > 0,
+    // "0 ." is a null MX: the domain says it takes no email
+    hasMx: mx === null ? null : mx.some((m) => !/^0\s+\.?$/.test(m.trim())),
     hasSpf: txt === null ? null : txt.map(unquote).some((t) => /^v=spf1\b/i.test(t)),
     hasDmarc: dmarc === null ? null : dmarc.map(unquote).some((t) => /^v=DMARC1\b/i.test(t)),
   };

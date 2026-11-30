@@ -69,6 +69,20 @@ function findEmails(text, limit = 50) {
   return found;
 }
 
+// UK phone numbers written as text, e.g. 01942 123456, 07700 900123, +44 7700 900123
+const PHONE_RE = /(?:\+44\s?(?:\(0\)\s?)?|\b0)\d{2,4}[\s-]?\d{3,4}[\s-]?\d{3,4}\b/;
+// UK postcodes, e.g. WN1 1AA, M1 4BT. Capitals only, to avoid matching ordinary words
+const POSTCODE_RE = /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/;
+
+// The site builder and version, when the page announces it
+export function parseCms(generator) {
+  const wp = (generator || '').match(/wordpress\s+(\d{1,2})\.(\d{1,2})/i);
+  if (wp) return { name: 'WordPress', major: Number(wp[1]), minor: Number(wp[2]), version: `${wp[1]}.${wp[2]}` };
+  const drupal = (generator || '').match(/drupal\s+(\d{1,2})/i);
+  if (drupal) return { name: 'Drupal', major: Number(drupal[1]), minor: 0, version: drupal[1] };
+  return null;
+}
+
 // Big pages: keep the top (head and header) and the bottom (footer), where the facts live
 export const ANALYSE_HEAD = 120_000;
 export const ANALYSE_TAIL = 60_000;
@@ -101,6 +115,28 @@ export function extractFacts(html, { now = new Date() } = {}) {
 
   const hasForm = /<form\b/i.test(page);
 
+  // one pass over images, scripts, frames and stylesheets:
+  // anything loaded over plain http breaks the padlock
+  const insecure = (url) => /^http:\/\//i.test(url || '');
+  let mixedContent = 0;
+  let images = 0;
+  let missingAlt = 0; // alt="" is fine, it marks decoration
+  for (const t of tags(page, '(?:img|script|iframe|link)', 1000)) {
+    const name = t.slice(1, 4).toLowerCase();
+    if (name === 'lin') {
+      if (/stylesheet/i.test(attr(t, 'rel') || '') && insecure(attr(t, 'href'))) mixedContent += 1;
+      continue;
+    }
+    if (insecure(attr(t, 'src'))) mixedContent += 1;
+    if (name === 'img') {
+      images += 1;
+      if (attr(t, 'alt') === null) missingAlt += 1;
+    }
+  }
+
+  // address details in structured data count as an address
+  const hasSchemaAddress = /PostalAddress|streetAddress/.test(page);
+
   // visible text, roughly: drop scripts, styles and tags
   // tags become spaces; we don't tidy the whole text because that's slow on big pages
   const text = stripBlocks(stripBlocks(page, 'script'), 'style').replace(/<[^<>]{0,4000}>/g, ' ');
@@ -108,6 +144,11 @@ export function extractFacts(html, { now = new Date() } = {}) {
   const textEmails = findEmails(text);
   const emails = [...new Set([...mailtoEmails, ...textEmails])].filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e)).slice(0, 20);
   const freeEmails = emails.filter((e) => FREE_EMAIL_DOMAINS.includes(e.split('@')[1]));
+
+  const phoneMatch = text.match(PHONE_RE);
+  const phoneText = phoneMatch ? clean(phoneMatch[0], 30) : '';
+  const hasAddress = hasSchemaAddress || POSTCODE_RE.test(text);
+  const hasPrivacy = links.some((h) => /privacy|cookie/i.test(h)) || /privacy (policy|notice)/i.test(text);
 
   // copyright year: the latest year written next to © or "copyright"
   const yearNow = now.getUTCFullYear();
@@ -131,6 +172,14 @@ export function extractFacts(html, { now = new Date() } = {}) {
     freeEmails,
     hasForm,
     copyrightYear,
+    phoneText,
+    hasAddress,
+    hasPrivacy,
+    mixedContent,
+    images,
+    missingAlt,
+    shareImage: Boolean(metaByName('og:image')),
+    cms: parseCms(generator),
     sampleText: clean(text.slice(0, 6000), 3000), // used to spot holding pages, never sent to the visitor
   };
 }

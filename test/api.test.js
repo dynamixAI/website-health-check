@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { handleCheck } from '../src/api/check.js';
 import worker from '../src/index.js';
-import { fakeNet, publicSite, html } from './helpers.js';
+import { fakeNet, publicSite, html, redirect } from './helpers.js';
 
 const ENDPOINT = 'https://check.dynamixai.co.uk/api/check';
 const allow = { limit: async () => ({ success: true }) };
@@ -138,6 +138,41 @@ describe('handleCheck results', () => {
     const fetchImpl = fakeNet(net);
     const report = await (await handleCheck(post({ url: 'warn.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl })).json();
     expect(report.findings.urgent.map((f) => f.id)).toEqual(['security-warning']);
+  });
+
+  it('runs the follow-up checks and reports what they find', async () => {
+    const net = publicSite('mess.co.uk', SITE);
+    delete net.dns['www.mess.co.uk'];
+    net.routes['http://mess.co.uk/'] = () => html(SITE);
+    net.routes['https://mess.co.uk/robots.txt'] = () => new Response('User-agent: *\nDisallow: /', { headers: { 'content-type': 'text/plain' } });
+    const fetchImpl = fakeNet(net);
+    const report = await (await handleCheck(post({ url: 'mess.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl })).json();
+    expect(report.findings.urgent.map((f) => f.id).sort()).toEqual(['robots-blocked', 'www-broken']);
+    expect(report.findings.soon.map((f) => f.id)).toContain('no-https-redirect');
+  });
+
+  it('keeps every check under Cloudflare\'s 50 outside requests, even with long redirect chains', async () => {
+    const net = publicSite('chain.co.uk', SITE);
+    // the homepage (5 redirects), the www version and robots.txt all redirect as far as allowed
+    net.dns['www.chain.co.uk'] = { A: ['93.184.216.34'] };
+    for (let i = 0; i < 4; i += 1) net.routes[`https://chain.co.uk/${i}`] = () => redirect(`/${i + 1}`);
+    net.routes['https://chain.co.uk/'] = () => redirect('/0');
+    net.routes['https://chain.co.uk/4'] = () => html(SITE);
+    net.routes['https://www.chain.co.uk/'] = () => redirect('https://www.chain.co.uk/a');
+    net.routes['https://www.chain.co.uk/a'] = () => redirect('https://www.chain.co.uk/b');
+    net.routes['https://www.chain.co.uk/b'] = () => redirect('https://www.chain.co.uk/c');
+    net.routes['https://chain.co.uk/robots.txt'] = () => redirect('https://chain.co.uk/robots2.txt');
+    net.routes['https://chain.co.uk/robots2.txt'] = () => redirect('https://chain.co.uk/robots3.txt');
+    const fetchImpl = fakeNet(net);
+    const res = await handleCheck(post({ url: 'chain.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl });
+    expect(res.status).toBe(200);
+    // prove every limit was really reached, so the count means something
+    const asked = (url) => fetchImpl.calls.some((c) => c.url === url);
+    expect(asked('https://chain.co.uk/4')).toBe(true);
+    expect(asked('https://www.chain.co.uk/b')).toBe(true);
+    expect(asked('https://chain.co.uk/robots2.txt')).toBe(true);
+    expect(asked('http://chain.co.uk/')).toBe(true);
+    expect(fetchImpl.calls.length).toBeLessThanOrEqual(44);
   });
 
   it('gives up politely when checks take too long', async () => {

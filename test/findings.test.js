@@ -6,6 +6,8 @@ const ids = (list) => list.map((f) => f.id);
 const okFacts = {
   title: 'Smith Plumbing', description: 'Plumber in Wigan', hasViewport: true, noindex: false,
   telLinks: 1, emails: ['info@smith.co.uk'], freeEmails: [], hasForm: true, copyrightYear: 2026,
+  phoneText: '01942 000000', hasAddress: true, hasPrivacy: true, mixedContent: 0, images: 4, missingAlt: 0,
+  shareImage: true, cms: null,
   sampleText: 'Smith Plumbing, your local plumber in Wigan. '.repeat(10),
 };
 const base = {
@@ -73,6 +75,7 @@ describe('buildReport', () => {
       facts: { ...okFacts, telLinks: 0, hasForm: false, emails: ['joe@hotmail.com'], freeEmails: ['joe@hotmail.com'], copyrightYear: 2019, hasViewport: false },
     });
     expect(ids(r.findings.soon).sort()).toEqual(['free-email', 'no-tap-to-call', 'not-mobile', 'old-copyright']);
+    expect(r.findings.soon.find((f) => f.id === 'no-tap-to-call').detail).toContain('01942 000000');
     expect(r.findings.soon.find((f) => f.id === 'free-email').fix).toContain('info@smith.co.uk');
   });
 
@@ -119,9 +122,58 @@ describe('buildReport', () => {
   });
 
   it('still flags missing contact details on a normal page', () => {
-    const r = buildReport({ ...base, facts: { ...okFacts, telLinks: 0, hasForm: false, emails: [] } });
-    expect(ids(r.findings.soon)).toEqual(expect.arrayContaining(['no-tap-to-call', 'no-contact']));
+    const r = buildReport({ ...base, facts: { ...okFacts, telLinks: 0, phoneText: '', hasForm: false, emails: [] } });
+    expect(ids(r.findings.soon)).toEqual(expect.arrayContaining(['no-phone', 'no-contact']));
     expect(ids(r.findings.nice)).not.toContain('needs-javascript');
+  });
+
+  it('warns when emails to the site\'s own address will bounce', () => {
+    const r = buildReport({ ...base, email: { hasMx: false, hasSpf: false, hasDmarc: false } });
+    expect(ids(r.findings.urgent)).toContain('email-bounce');
+    expect(r.findings.urgent.find((f) => f.id === 'email-bounce').detail).toContain('info@smith.co.uk');
+  });
+
+  it('does not warn about bouncing when the email is elsewhere or unknown', () => {
+    const gmail = { ...okFacts, emails: ['smith@gmail.com'], freeEmails: ['smith@gmail.com'] };
+    expect(ids(buildReport({ ...base, facts: gmail, email: { hasMx: false } }).findings.urgent)).not.toContain('email-bounce');
+    expect(ids(buildReport({ ...base, email: { hasMx: null } }).findings.urgent)).not.toContain('email-bounce');
+  });
+
+  it('flags a broken padlock, an old WordPress and a missing privacy link', () => {
+    const r = buildReport({
+      ...base,
+      facts: { ...okFacts, mixedContent: 2, hasPrivacy: false, cms: { name: 'WordPress', major: 5, minor: 8, version: '5.8' } },
+    });
+    expect(ids(r.findings.soon).sort()).toEqual(['mixed-content', 'no-privacy', 'old-cms']);
+    expect(r.findings.soon.find((f) => f.id === 'old-cms').detail).toContain('WordPress 5.8');
+  });
+
+  it('leaves recent WordPress and form-free pages alone', () => {
+    const r = buildReport({
+      ...base,
+      facts: { ...okFacts, hasForm: false, hasPrivacy: false, cms: { name: 'WordPress', major: 6, minor: 6, version: '6.6' } },
+    });
+    expect(ids(r.findings.soon)).toEqual([]);
+  });
+
+  it('adds the nice-to-haves for location, sharing and image descriptions', () => {
+    const r = buildReport({ ...base, facts: { ...okFacts, hasAddress: false, shareImage: false, images: 6, missingAlt: 5 } });
+    expect(ids(r.findings.nice).sort()).toEqual(['missing-alt', 'no-location', 'no-share-image']);
+  });
+
+  it('reports the follow-up checks', () => {
+    const r = buildReport({
+      ...base,
+      extras: { www: { host: 'www.smith.co.uk', ok: false }, http: { servesPage: true }, robotsBlocked: true },
+    });
+    expect(ids(r.findings.urgent).sort()).toEqual(['robots-blocked', 'www-broken']);
+    expect(ids(r.findings.soon)).toContain('no-https-redirect');
+    expect(r.findings.urgent.find((f) => f.id === 'www-broken').title).toContain('www.smith.co.uk');
+  });
+
+  it('stays quiet when a follow-up check was inconclusive', () => {
+    const r = buildReport({ ...base, extras: { www: { host: 'www.smith.co.uk', ok: null }, http: { servesPage: false }, robotsBlocked: false } });
+    expect(r.summary).toEqual({ urgent: 0, soon: 0, nice: 0 });
   });
 
   it('explains a registered domain that points nowhere', () => {

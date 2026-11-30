@@ -30,6 +30,8 @@ Then three lookups run at the same time:
 
 If the host exists, `safe-fetch.js` fetches the homepage. If that fails because of the certificate or a refused connection, it tries plain `http://` once, so the report can say "your site only works without the padlock".
 
+Once the homepage has loaded, `extraChecks` in `check.js` fetches the www version, the plain http version and `robots.txt` side by side. `robots.js` reads robots.txt.
+
 `html-facts.js` pulls a handful of facts out of the HTML. `findings.js` turns facts into wording. The whole check has a 25 second limit.
 
 ## Modules
@@ -42,6 +44,7 @@ If the host exists, `safe-fetch.js` fetches the homepage. If that fails because 
 | `safe-fetch.js` | fetches a page with redirect, time and size limits |
 | `rdap.js` | domain expiry from the registry |
 | `html-facts.js` | reads facts from HTML without slow patterns |
+| `robots.js` | reads robots.txt and says whether Google is blocked from the whole site |
 | `findings.js` | turns facts into the report |
 | `http.js` | JSON responses with strict headers |
 | `turnstile.js` | checks the Turnstile token |

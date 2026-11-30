@@ -52,6 +52,35 @@ describe('extractFacts', () => {
     expect(extractFacts('<title>unclosed', { now: NOW }).title).toBe('');
   });
 
+  it('reads the new page facts', () => {
+    const page = `<html lang="en"><head><meta name="generator" content="WordPress 5.8.2">
+      <meta property="og:image" content="https://a.co.uk/share.jpg"></head><body>
+      <p>Call 01942 123 456</p><p>1 High St, Wigan WN1 1AA</p>
+      <img src="http://a.co.uk/x.jpg"><img src="b.jpg" alt=""><img src="c.jpg">
+      <script src="http://cdn.example/old.js"></script>
+      <a href="/privacy-policy">Privacy</a></body></html>`;
+    const f = extractFacts(page, { now: NOW });
+    expect(f.phoneText).toBe('01942 123 456');
+    expect(f.hasAddress).toBe(true);
+    expect(f.hasPrivacy).toBe(true);
+    expect(f.mixedContent).toBe(2);
+    expect(f.images).toBe(3);
+    expect(f.missingAlt).toBe(2);
+    expect(f.shareImage).toBe(true);
+    expect(f.cms).toEqual({ name: 'WordPress', major: 5, minor: 8, version: '5.8' });
+  });
+
+  it('spots mobile and +44 numbers, and leaves out what is missing', () => {
+    expect(extractFacts('<p>Ring 07700 900123</p>', { now: NOW }).phoneText).toBe('07700 900123');
+    expect(extractFacts('<p>Ring +44 7700 900123</p>', { now: NOW }).phoneText).toBe('+44 7700 900123');
+    const f = extractFacts('<p>We fix boilers in Wigan, est. 1998</p><form></form>', { now: NOW });
+    expect(f.phoneText).toBe('');
+    expect(f.hasAddress).toBe(false);
+    expect(f.hasPrivacy).toBe(false);
+    expect(f.shareImage).toBe(false);
+    expect(f.cms).toBe(null);
+  });
+
   it('ignores years in the future', () => {
     expect(extractFacts('<p>© 2099</p>', { now: NOW }).copyrightYear).toBe(null);
   });
@@ -64,6 +93,12 @@ describe('extractFacts', () => {
       `${'copyright '.repeat(50_000)}`,
       `${'a'.repeat(300_000)}@`,
       '<meta name="x" content="' + '"'.repeat(100_000),
+      '0'.repeat(400_000),
+      'A1'.repeat(200_000),
+      '<img '.repeat(100_000),
+      '+44 '.repeat(100_000),
+      'WN1 '.repeat(100_000),
+      'PostalAddress'.repeat(30_000),
     ];
     for (const page of hostile) {
       const start = performance.now();

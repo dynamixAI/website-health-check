@@ -20,6 +20,12 @@ Before each connection the host is looked up over DNS-over-HTTPS. If **any** add
 
 Redirects are never followed automatically. Each one is checked against the same address and DNS rules before it's followed. At most 5 are allowed. This blocks the trick of a public site redirecting to `169.254.169.254`.
 
+## Follow-up requests
+
+After the homepage loads, three small requests run side by side: the www (or non-www) version, the plain `http://` version and `robots.txt`. Each goes through the same address rules, DNS checks and redirect checks as the homepage, with a 5 second limit and a small size cap. The http request never follows its redirect; we only need to see where it points.
+
+Cloudflare allows 50 outside requests per check on the free plan. The worst case is 44: the human check, DNS, the registry lookup, email records, a homepage with 5 redirects, and every follow-up request redirecting as far as it's allowed. A test fails if this ever goes over 44.
+
 ## Limits
 
 | Limit | Value |
@@ -31,6 +37,8 @@ Redirects are never followed automatically. Each one is checked against the same
 | whole check | 25 seconds |
 | checks per visitor | 5 a minute |
 | checks per target website | 10 a minute |
+| follow-up requests | 5 seconds each; www up to 2 redirects, robots.txt 1, http none |
+| robots.txt read | 50KB, first 1000 lines |
 
 ## Parsing hostile pages (`html-facts.js`)
 

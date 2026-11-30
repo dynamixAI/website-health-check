@@ -57,6 +57,14 @@ describe('safeFetch', () => {
     expect(fetchImpl.calls.some((c) => c.url === 'https://sneaky.com/')).toBe(false);
   });
 
+  it('can stop at the first redirect and report where it goes', async () => {
+    const fetchImpl = fakeNet({ dns: { 'a.com': PUBLIC }, routes: { 'http://a.com/': () => redirect('https://a.com/') } });
+    const res = await safeFetch('http://a.com/', { fetchImpl, stopAtRedirect: true });
+    expect(res.status).toBe(301);
+    expect(res.location).toBe('https://a.com/');
+    expect(fetchImpl.calls.some((c) => c.url === 'https://a.com/')).toBe(false);
+  });
+
   it('stops after 5 redirects', async () => {
     const routes = {};
     for (let i = 0; i < 10; i += 1) routes[`https://a.com/${i}`] = () => redirect(`/${i + 1}`);

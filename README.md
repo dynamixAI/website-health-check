@@ -4,9 +4,9 @@ A free tool from [DynamixAI](https://dynamixai.co.uk) that checks a small busine
 
 Type in a web address and you get a short report in three groups:
 
-- **Costing you customers now**: the domain has lapsed, browsers show a security warning, the site is down, or it sends visitors somewhere else
-- **Fix soon**: no tap-to-call number, no way to get in touch, a free email address, an old copyright year, a page that doesn't fit phones
-- **Nice to have**: a missing page title or description, a slow page, email security records
+- **Costing you customers now**: the domain has lapsed, browsers show a security warning, the site is down, the www version is broken, Google is blocked, emails will bounce, or it sends visitors somewhere else
+- **Fix soon**: a number customers can't tap, no way to get in touch, a broken padlock, an old WordPress, no privacy policy, a free email address, an old copyright year, a page that doesn't fit phones
+- **Nice to have**: no address for local search, no picture when shared, images without descriptions, a missing page title or description, a slow page, email security records
 
 Every problem comes with a one-line fix.
 
@@ -19,7 +19,8 @@ It runs as a single Cloudflare Worker. The page is plain HTML, CSS and JavaScrip
 1. Checks the address is a real public website (not an internal or private address)
 2. Looks up the domain's expiry date and email records
 3. Fetches the homepage once, following redirects carefully
-4. Reads a few facts from the HTML and turns them into a report
+4. Checks the www and http versions of the address and robots.txt
+5. Reads a few facts from the HTML and turns them into a report
 
 It never sends the website's HTML back to the visitor, and it keeps nothing. See [docs/architecture.md](docs/architecture.md).
 
