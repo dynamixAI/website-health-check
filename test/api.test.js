@@ -122,6 +122,8 @@ describe('handleCheck results', () => {
     const report = JSON.parse(text);
     expect(report.site).toBe('smith.co.uk');
     expect(report.findings.urgent).toEqual([]);
+    expect(report.good).toContain('Google is allowed to look at your site.');
+    expect(report.good).toContain('Visitors who type http:// are sent to the secure version.');
   });
 
   it('reports a lapsed domain', async () => {

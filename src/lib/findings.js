@@ -48,7 +48,7 @@ const item = (id, title, detail, fix) => ({ id, title, detail, fix });
 //   httpPage    the plain http result, only tried when https failed
 //   facts       from extractFacts, or null
 //   email       { hasMx, hasSpf, hasDmarc }
-//   extras      { www: { host, ok }, http: { servesPage }, robotsBlocked } from the follow-up checks
+//   extras      { www: { host, ok }, http: { servesPage, toHttps }, robotsBlocked, robotsOk } from the follow-up checks
 //   now         Date
 export function buildReport({ host, dns, domain, page, httpPage, facts, email, extras = {}, now = new Date() }) {
   const urgent = [];
@@ -248,11 +248,15 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
       soon.push(item('no-https-redirect', 'Your site also opens without the padlock',
         `Anyone who types http://${host} sees your site marked "Not secure", because it doesn't send them to the secure version.`,
         'Ask your host to send every http visit to https.'));
+    } else if (extras.http && extras.http.toHttps) {
+      good.push('Visitors who type http:// are sent to the secure version.');
     }
     if (extras.robotsBlocked) {
       urgent.push(item('robots-blocked', 'Your site tells Google to stay away',
         'Your robots.txt file blocks search engines from your whole site, so it can drop out of Google completely. This is often left behind by mistake after a site is built.',
         'Ask your developer to remove the "Disallow: /" line from robots.txt.'));
+    } else if (extras.robotsOk) {
+      good.push('Google is allowed to look at your site.');
     }
   }
 

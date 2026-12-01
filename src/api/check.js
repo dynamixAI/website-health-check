@@ -71,15 +71,21 @@ export async function extraChecks(host, finalUrl, { fetchImpl, resolveImpl }) {
   // plain http should send people to https; we only look at the first reply
   if (!platform) {
     tasks.push(safeFetch(`http://${host}/`, { ...small, stopAtRedirect: true })
-      .then((r) => ({ http: { servesPage: r.status >= 200 && r.status < 300 } }))
+      .then((r) => ({ http: {
+        servesPage: r.status >= 200 && r.status < 300,
+        toHttps: r.status >= 300 && r.status < 400 && /^https:\/\//i.test(r.location || ''),
+      } }))
       .catch(() => ({ http: { servesPage: false } })));
   }
 
   // robots.txt on the host the visitor actually ends up on
   const finalHost = new URL(finalUrl).hostname;
   tasks.push(safeFetch(`https://${finalHost}/robots.txt`, { ...small, maxRedirects: 1, maxBytes: 50_000 })
-    .then((r) => ({ robotsBlocked: r.status === 200 && blocksWholeSite(r.body) }))
-    .catch(() => ({ robotsBlocked: false })));
+    .then((r) => {
+      const blocked = r.status === 200 && blocksWholeSite(r.body);
+      return { robotsBlocked: blocked, robotsOk: !blocked && (r.status === 200 || r.status === 404 || r.status === 410) };
+    })
+    .catch(() => ({ robotsBlocked: false, robotsOk: false })));
 
   return Object.assign({}, ...(await Promise.all(tasks)));
 }

@@ -171,6 +171,16 @@ describe('buildReport', () => {
     expect(r.findings.urgent.find((f) => f.id === 'www-broken').title).toContain('www.smith.co.uk');
   });
 
+  it('lists passed follow-up checks under what\'s working', () => {
+    const r = buildReport({ ...base, extras: { www: { host: 'www.smith.co.uk', ok: true }, http: { servesPage: false, toHttps: true }, robotsBlocked: false, robotsOk: true } });
+    expect(r.summary).toEqual({ urgent: 0, soon: 0, nice: 0 });
+    expect(r.good).toEqual(expect.arrayContaining([
+      'Your site works with and without www.',
+      'Visitors who type http:// are sent to the secure version.',
+      'Google is allowed to look at your site.',
+    ]));
+  });
+
   it('stays quiet when a follow-up check was inconclusive', () => {
     const r = buildReport({ ...base, extras: { www: { host: 'www.smith.co.uk', ok: null }, http: { servesPage: false }, robotsBlocked: false } });
     expect(r.summary).toEqual({ urgent: 0, soon: 0, nice: 0 });
