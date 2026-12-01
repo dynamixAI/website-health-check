@@ -65,3 +65,12 @@ describe('pageKind on simple pages', () => {
     expect(pageKind(facts(page))).toBe('page');
   });
 });
+
+describe('pageKind on forwarding pages', () => {
+  it('opens a page that forwards to another address in the browser', () => {
+    const page = '<html><head><meta http-equiv="refresh" content="0; url=/home/"></head><body></body></html>';
+    expect(pageKind(facts(page))).toBe('shell');
+    const frames = '<html><frameset><frame src="/main.html"></frameset></html>';
+    expect(pageKind(facts(frames))).toBe('shell');
+  });
+});

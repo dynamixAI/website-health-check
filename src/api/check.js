@@ -52,22 +52,40 @@ async function underLimit(limiter, key, env) {
   }
 }
 
+// Some sites turn away automated visitors, often with a security service. That's not
+// a broken site, so we don't report it as one.
+export function isBlocked(status, headers = {}) {
+  return status === 403 || status === 429 || (status === 503 && Boolean(headers['cf-mitigated']));
+}
+
+// The www version of an address, or the plain one, or null for builder addresses
+export function otherVersion(host) {
+  const apex = registeredDomain(host);
+  if (sharedPlatform(host)) return null;
+  if (host === apex) return `www.${apex}`;
+  if (host === `www.${apex}`) return apex;
+  return null;
+}
+
 // Follow-up checks once the homepage has loaded: the www version, the plain http
 // version and robots.txt. They run side by side with small limits, so a whole check
 // stays under Cloudflare's 50 outside requests (see docs/security.md).
-export async function extraChecks(host, finalUrl, { fetchImpl, resolveImpl }) {
-  const apex = registeredDomain(host);
+export async function extraChecks(host, finalUrl, { fetchImpl, resolveImpl, knownWww = null }) {
   const platform = sharedPlatform(host);
   const small = { fetchImpl, resolveImpl, timeoutMs: 5000, maxBytes: 2000 };
   const tasks = [];
 
   // www and non-www should both work; builder addresses don't have a www version
-  if (!platform && (host === apex || host === `www.${apex}`)) {
-    const alt = host === apex ? `www.${apex}` : apex;
+  const alt = otherVersion(host);
+  if (knownWww) {
+    // we already know: the address typed didn't work
+    tasks.push(Promise.resolve({ www: knownWww }));
+  } else if (alt) {
     tasks.push(safeFetch(`https://${alt}/`, { ...small, maxRedirects: 2 })
-      .then((r) => ({ www: { host: alt, ok: r.status < 400 } }))
-      // a slow or refused-as-unsafe reply isn't proof it's broken, so we say nothing
-      .catch((err) => ({ www: { host: alt, ok: ['timeout', 'unsafe'].includes(err.kind) ? null : false } })));
+      // a site that turns us away isn't proof it's broken, so we say nothing
+      .then((r) => ({ www: { host: alt, ok: r.status < 400 ? true : isBlocked(r.status, r.headers) ? null : false } }))
+      // a slow or refused-as-unsafe reply isn't proof it's broken either
+      .catch((err) => ({ www: { host: alt, ok: ['timeout', 'unsafe'].includes(err.kind) ? null : false, problem: err.kind } })));
   }
 
   // plain http should send people to https; we only look at the first reply
@@ -103,9 +121,27 @@ async function readHomepage(html, finalUrl, browser, now, timeLeftMs) {
   const rendered = timeoutMs >= 4000 ? await renderPage(browser, finalUrl, { timeoutMs }) : null;
   if (!rendered) return { facts: raw, reading: { kind, browser: 'unavailable', raw } };
   const seen = extractFacts(rendered, { now });
+  // still a forwarding page (old-style frames): the browser couldn't get past it either
+  if (seen.forwards && (seen.sampleText || '').length < 200) return { facts: raw, reading: { kind, browser: 'unavailable', raw } };
   // a number in the page's hidden business details still counts as findable
   seen.phoneInCode = seen.phoneInCode || raw.phoneInCode;
   return { facts: seen, reading: { kind, browser: 'used', raw } };
+}
+
+// The site turned our checker away. Cloudflare's browser sometimes gets through;
+// if it only sees a "you've been blocked" page, we can't read the homepage.
+const BLOCK_PAGE = /forbidden|access denied|attention required|just a moment|verify you are (a )?human|too many requests|you have been blocked|security check/i;
+
+async function readBlocked(finalUrl, browser, now, timeLeftMs) {
+  const timeoutMs = Math.min(RENDER_TIMEOUT_MS, timeLeftMs - 5000);
+  const rendered = timeoutMs >= 4000 ? await renderPage(browser, finalUrl, { timeoutMs }) : null;
+  if (rendered) {
+    const seen = extractFacts(rendered, { now });
+    const looksBlocked = (seen.sampleText || '').length < 600 && BLOCK_PAGE.test(`${seen.title} ${seen.sampleText}`);
+    // raw is the same page: we never saw the code, so we make no claims about AI
+    if (!looksBlocked) return { facts: seen, reading: { kind: 'page', browser: 'used', raw: seen } };
+  }
+  return { facts: null, reading: null };
 }
 
 // Runs every check for one host and builds the report
@@ -133,34 +169,54 @@ export async function runChecks(host, url, deps = {}) {
   let facts = null;
   let reading = null;
   let extras = {};
+  let res = null;
   if (!dnsResult.exists) page = { ok: false, problem: 'no-address' };
   if (dnsResult.exists) {
     try {
-      const res = await safeFetch(url, { fetchImpl, resolveImpl });
-      page = { ok: true, status: res.status, finalUrl: res.finalUrl, timeMs: res.timeMs };
-      if (res.status < 400) {
-        // the follow-up checks and the browser (if needed) run side by side
-        const [read, more] = await Promise.all([
-          readHomepage(res.body, res.finalUrl, browser, now(), timeLeft()),
-          extraChecks(host, res.finalUrl, { fetchImpl, resolveImpl }),
-        ]);
-        ({ facts, reading } = read);
-        extras = more;
-      } else {
-        facts = extractFacts(res.body, { now: now() });
-      }
+      res = await safeFetch(url, { fetchImpl, resolveImpl });
     } catch (err) {
       if (!(err instanceof FetchProblem)) throw err;
       page = { ok: false, problem: err.kind };
-      // if https failed, see whether plain http works, so we can explain properly
-      if (['tls', 'refused', 'network', 'timeout'].includes(err.kind)) {
-        try {
-          const res = await safeFetch(`http://${host}/`, { fetchImpl, resolveImpl, timeoutMs: 5000 });
-          httpPage = { ok: true, status: res.status };
-        } catch {
-          httpPage = { ok: false };
-        }
-      }
+    }
+  }
+
+  // the address typed doesn't work, but the www (or non-www) version might:
+  // then we check that, and say the typed one is broken
+  let siteHost = host;
+  let knownWww = null;
+  const alt = otherVersion(host);
+  if (!res && alt && ['no-address', 'tls', 'refused', 'network', 'timeout'].includes(page.problem)) {
+    try {
+      res = await safeFetch(`https://${alt}/`, { fetchImpl, resolveImpl, timeoutMs: 6000, maxRedirects: 2 });
+      knownWww = { host, ok: false, problem: page.problem };
+      siteHost = alt;
+    } catch (err) {
+      if (!(err instanceof FetchProblem)) throw err;
+    }
+  }
+
+  if (res) {
+    const blocked = isBlocked(res.status, res.headers);
+    page = { ok: true, status: res.status, finalUrl: res.finalUrl, timeMs: res.timeMs, blocked };
+    if (res.status < 400 || blocked) {
+      // the follow-up checks and the browser (if needed) run side by side
+      const [read, more] = await Promise.all([
+        blocked ? readBlocked(res.finalUrl, browser, now(), timeLeft())
+          : readHomepage(res.body, res.finalUrl, browser, now(), timeLeft()),
+        extraChecks(siteHost, res.finalUrl, { fetchImpl, resolveImpl, knownWww }),
+      ]);
+      ({ facts, reading } = read);
+      extras = more;
+    } else {
+      facts = extractFacts(res.body, { now: now() });
+    }
+  } else if (['tls', 'refused', 'network', 'timeout'].includes(page.problem)) {
+    // if https failed, see whether plain http works, so we can explain properly
+    try {
+      const plain = await safeFetch(`http://${host}/`, { fetchImpl, resolveImpl, timeoutMs: 5000 });
+      httpPage = { ok: true, status: plain.status };
+    } catch {
+      httpPage = { ok: false };
     }
   }
 

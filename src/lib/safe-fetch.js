@@ -128,6 +128,7 @@ export async function safeFetch(startUrl, options = {}) {
       'content-type': res.headers.get('content-type') || '',
       'strict-transport-security': res.headers.get('strict-transport-security') || '',
       server: res.headers.get('server') || '',
+      'cf-mitigated': res.headers.get('cf-mitigated') || '',
     };
     return { finalUrl: current.url, status: res.status, headers, body, truncated, chain, timeMs: now() - started };
   }

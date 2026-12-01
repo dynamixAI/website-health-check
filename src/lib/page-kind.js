@@ -9,6 +9,8 @@ const LITTLE_TEXT = 200;
 
 export function pageKind(facts) {
   if (!facts) return 'page';
+  // a forwarding page: only a browser follows it to the real content
+  if (facts.forwards && (facts.sampleText || '').length < LITTLE_TEXT) return 'shell';
   // with no code on the page, what we read is all there is
   const scripted = facts.scripts === undefined || facts.scripts > 0;
   if (!scripted) return 'page';

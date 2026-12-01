@@ -138,6 +138,8 @@ export function extractFacts(html, { now = new Date() } = {}) {
 
   // signs the page is a JavaScript app: an empty box the app fills in, or a framework's own markers
   const appMarkers = /id=["'](?:root|app|__next|__nuxt|___gatsby)["']|__NEXT_DATA__|\/_next\/|__NUXT__|ng-version|data-v-app/i.test(full);
+  // a page that sends the browser on to another address after loading
+  const forwards = /<meta\b[^<>]{0,200}http-equiv=["']?refresh/i.test(page) || /<frameset\b|<frame\b/i.test(page);
   // "please turn on JavaScript" messages only matter on pages that need it
   const jsNotice = /<noscript\b[^<>]{0,200}>[^<]{0,400}(?:enable|turn on|requires?)\s{1,3}javascript/i.test(page);
 
@@ -177,7 +179,8 @@ export function extractFacts(html, { now = new Date() } = {}) {
   const phoneMatch = text.match(PHONE_RE);
   const phoneText = phoneMatch ? clean(phoneMatch[0], 30) : '';
   const phoneInCode = !phoneText && phoneInDetails(full);
-  const contactLink = links.some((h) => /contact/i.test(h));
+  // a contact page, or a page listing where to find them, such as /locations or /find-us
+  const contactLink = links.some((h) => /contact|get-in-touch|enquir|find-us|visit-us|our-stores|(?:^|[/#])(?:locations?|stores?)(?:[/?#]|$)/i.test(h));
   const hasAddress = hasSchemaAddress || POSTCODE_RE.test(text);
   const hasPrivacy = links.some((h) => /privacy|cookie/i.test(h)) || /privacy (policy|notice)/i.test(text);
 
@@ -207,6 +210,7 @@ export function extractFacts(html, { now = new Date() } = {}) {
     scripts,
     appMarkers,
     jsNotice,
+    forwards,
     phoneText,
     phoneInCode,
     contactLink,

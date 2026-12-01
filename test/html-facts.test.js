@@ -93,6 +93,15 @@ describe('extractFacts', () => {
     expect(plain.contactLink).toBe(false);
   });
 
+  it('counts a locations or find us page as a way to reach them', () => {
+    for (const href of ['/locations/', 'https://www.sqew.uk/locations/', '/find-us', '/stores', '/our-stores/', '/get-in-touch']) {
+      expect(extractFacts(`<a href="${href}">x</a>`, { now: NOW }).contactLink).toBe(true);
+    }
+    for (const href of ['/menu', '/about', '/storeroom-tips', '/allocations']) {
+      expect(extractFacts(`<a href="${href}">x</a>`, { now: NOW }).contactLink).toBe(false);
+    }
+  });
+
   it('ignores years in the future', () => {
     expect(extractFacts('<p>© 2099</p>', { now: NOW }).copyrightYear).toBe(null);
   });

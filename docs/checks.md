@@ -13,7 +13,7 @@
 | `redirect-loop` | urgent | more than 5 redirects |
 | `site-unsafe` | urgent | a redirect leads to a private address |
 | `sends-elsewhere` | urgent | visitors end up on a different domain |
-| `www-broken` | urgent | the www version (or the version without www) gives an error, has no address or has a bad certificate |
+| `www-broken` | urgent | the www version (or the version without www) gives an error, has no address or has a bad certificate. If the address typed is the broken one, we check the other version instead and report this |
 | `robots-blocked` | urgent | robots.txt has `Disallow: /` for Google or everyone, with no allow rules |
 | `email-bounce` | urgent | the page shows an email on the site's own domain, but the domain has no mail servers (no MX, or a null MX) |
 | `free-address` | soon | the site is on a builder's free address, such as `name.square.site` (domain expiry and email checks are skipped, because that domain isn't the owner's) |
@@ -26,7 +26,7 @@
 | `old-cms` | soon | the page says it runs WordPress older than 6.4, or Drupal older than 10 |
 | `no-privacy` | soon | the page has a form but no link or text mentioning a privacy policy |
 | `no-https-redirect` | soon | `http://` serves the page instead of redirecting |
-| `no-contact` | soon | no phone number, `tel:` link, email, form or link to a contact page |
+| `no-contact` | soon | no phone number, `tel:` link, email, form, or link to a contact, locations or find-us page |
 | `free-email` | soon | a Gmail, Hotmail or similar address is shown |
 | `old-copyright` | soon | copyright year is older than last year |
 | `not-mobile` | soon | no viewport tag, so phones show a shrunken page |
@@ -42,6 +42,8 @@
 
 Inconclusive follow-up checks (a timeout on the www version, say) report nothing rather than a guess.
 
+Sites that turn automated visitors away (403, 429, or a Cloudflare challenge) aren't reported as broken. We try Cloudflare's browser instead; if that's turned away too, the report says so in a note and leaves out the page checks.
+
 Every finding carries a `from` label: "From official records" (registry and DNS), "From visiting your site" (connections, redirects, robots.txt, speed) or "From reading your homepage".
 
 ## Pages built by JavaScript
@@ -56,6 +58,7 @@ Websites are built three ways, and the page code means different things for each
 
 `page-kind.js` decides which one a homepage is, from the code alone:
 
+- a forwarding page (meta refresh or frames) with little text: shell, because only a browser follows it
 - no scripts at all: finished page, whatever else it looks like
 - under 200 characters of text, or an app marker (`id="root"`, `__NEXT_DATA__`, `/_next/`, `__NUXT__`, `ng-version` and similar) with under 5 links, or a "please enable JavaScript" notice with under 15 links: shell
 - an app marker otherwise: app

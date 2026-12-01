@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "check": "npm run lint && npm test",
     "deploy": "npm run lint && npm test && wrangler deploy",
-    "audit": "npm audit --audit-level=high"
+    "audit": "npm audit --audit-level=high",
+    "survey": "node scripts/survey.js"
   },
   "engines": {
     "node": ">=20"

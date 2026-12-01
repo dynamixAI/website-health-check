@@ -24,7 +24,7 @@ Redirects are never followed automatically. Each one is checked against the same
 
 After the homepage loads, three small requests run side by side: the www (or non-www) version, the plain `http://` version and `robots.txt`. Each goes through the same address rules, DNS checks and redirect checks as the homepage, with a 5 second limit and a small size cap. The http request never follows its redirect; we only need to see where it points.
 
-Cloudflare allows 50 outside requests per check on the free plan. The worst case is 44: the human check, DNS, the registry lookup, email records, a homepage with 5 redirects, and every follow-up request redirecting as far as it's allowed. A test fails if this ever goes over 44.
+Cloudflare allows 50 outside requests per check on the free plan. The worst case is 44: the human check, DNS, the registry lookup, email records, a homepage with 5 redirects, and every follow-up request redirecting as far as it's allowed. A test fails if this ever goes over 44. When the address typed fails and we try the www (or non-www) version instead, that version gets at most 2 redirects, and the www follow-up isn't repeated; a second test keeps that path under 44 too (it's 43).
 
 ## The browser (`render.js`)
 

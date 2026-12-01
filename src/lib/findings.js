@@ -109,7 +109,9 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
   // can people reach the site, and does it load securely
   if (!gone) {
     if (page && page.ok) {
-      if (page.status >= 400) {
+      if (page.blocked) {
+        // turned away by a security setting: not proof of a fault, see the note below
+      } else if (page.status >= 400) {
         urgent.push(item('site-error', 'Your homepage shows an error',
           `Visitors see an error page (code ${page.status}) instead of your website.`,
           'Ask your web host or developer to look at it straight away.'));
@@ -143,7 +145,10 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
     }
   }
 
-  const loaded = page && page.ok && page.status < 400;
+  const loaded = page && page.ok && (page.status < 400 || page.blocked);
+  if (loaded && page.blocked && !facts) {
+    notes.push('Your site turned our checker away, which some security settings do, so we couldn\'t read your homepage. We\'ve left out the checks that depend on it. Some search engines and AI assistants may be turned away too.');
+  }
 
   // sent somewhere else entirely
   if (loaded && page.finalUrl) {
@@ -287,8 +292,11 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
   // follow-up checks, only run when the homepage loaded
   if (loaded) {
     if (extras.www && extras.www.ok === false) {
+      const what = extras.www.problem === 'tls' ? 'see a security warning'
+        : extras.www.problem === 'no-address' ? 'get an error, because it isn\'t connected to your site'
+          : 'get an error';
       urgent.push(item('www-broken', `${extras.www.host} doesn't work`,
-        `People who type ${extras.www.host} get an error instead of your site. Lots of people still add www, or leave it off.`,
+        `People who type ${extras.www.host} ${what} instead of your site. Lots of people still add www, or leave it off.`,
         'Ask whoever manages your domain to make both versions work, with one sending visitors to the other.'));
     } else if (extras.www && extras.www.ok) {
       good.push(`Your site works with and without www.`);

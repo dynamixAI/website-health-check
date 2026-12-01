@@ -128,6 +128,6 @@ describe('safeFetch', () => {
       routes: { 'https://a.com/': () => html('ok', 200, { 'set-cookie': 'secret=1' }) },
     });
     const res = await safeFetch('https://a.com/', { fetchImpl });
-    expect(Object.keys(res.headers).sort()).toEqual(['content-type', 'server', 'strict-transport-security']);
+    expect(Object.keys(res.headers).sort()).toEqual(['cf-mitigated', 'content-type', 'server', 'strict-transport-security']);
   });
 });

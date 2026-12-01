@@ -275,3 +275,85 @@ describe('worker routes', () => {
     expect(await res.text()).toBe('static');
   });
 });
+
+describe('handleCheck on awkward sites', () => {
+  const ids = (r) => [...r.findings.urgent, ...r.findings.soon, ...r.findings.nice].map((f) => f.id);
+  const check = async (host, net, env = {}) => (await handleCheck(post({ url: host, token: 'good-token' }), prodEnv(env), { fetchImpl: fakeNet(net) })).json();
+
+  it('checks the www version when the plain address isn\'t connected, and says so', async () => {
+    const net = publicSite('www.boxing.co.uk', SITE);
+    net.dns = { 'www.boxing.co.uk': { A: ['93.184.216.34'] }, 'boxing.co.uk': { A: [] } };
+    net.rdap = { 'boxing.co.uk': { expires: '2028-01-01T00:00:00Z' } };
+    const report = await check('boxing.co.uk', net);
+    expect(ids(report)).not.toContain('no-address');
+    expect(ids(report)).not.toContain('domain-gone');
+    const www = report.findings.urgent.find((f) => f.id === 'www-broken');
+    expect(www.title).toBe('boxing.co.uk doesn\'t work');
+    expect(www.detail).toContain('isn\'t connected');
+    expect(report.good).toContain('Your site loads over a secure connection.');
+  });
+
+  it('checks the www version when the plain address has a bad certificate', async () => {
+    const net = publicSite('flowers.co.uk', SITE);
+    net.routes['https://flowers.co.uk/'] = () => { throw new TypeError('fetch failed: certificate has expired'); };
+    net.routes['https://www.flowers.co.uk/'] = () => html(SITE);
+    const report = await check('flowers.co.uk', net);
+    expect(ids(report)).not.toContain('security-warning');
+    expect(report.findings.urgent.find((f) => f.id === 'www-broken').detail).toContain('security warning');
+  });
+
+  it('doesn\'t call a site broken when it turns our checker away', async () => {
+    const net = publicSite('shy.co.uk', SITE);
+    net.routes['https://shy.co.uk/'] = () => html('<title>Just a moment...</title>', 403);
+    net.routes['https://www.shy.co.uk/'] = () => html('no', 403);
+    const report = await check('shy.co.uk', net);
+    expect(ids(report)).not.toContain('site-error');
+    expect(ids(report)).not.toContain('www-broken');
+    expect(report.notes[0]).toContain('turned our checker away');
+  });
+
+  it('reads a site that turns our checker away when the browser gets through', async () => {
+    const net = publicSite('shy.co.uk', SITE);
+    net.routes['https://shy.co.uk/'] = () => html('<title>Just a moment...</title>', 403);
+    const page = `<html><body>${'<a href="/x">x</a>'.repeat(10)}<p>${'Handmade gifts from Bolton. '.repeat(12)}</p><a href="tel:01204000000">Call</a></body></html>`;
+    const browser = { quickAction: () => Promise.resolve(new Response(page)) };
+    const report = await check('shy.co.uk', net, { BROWSER: browser });
+    expect(report.notes).toEqual([]);
+    expect(report.good).toContain('Customers can tap your phone number to call you.');
+    expect(ids(report)).not.toContain('hidden-from-ai');
+  });
+
+  it('gives up honestly when the browser is turned away too', async () => {
+    const net = publicSite('shy.co.uk', SITE);
+    net.routes['https://shy.co.uk/'] = () => html('<title>Just a moment...</title>', 403);
+    const browser = { quickAction: () => Promise.resolve(new Response('<title>Attention Required! | Cloudflare</title><p>You have been blocked</p>')) };
+    const report = await check('shy.co.uk', net, { BROWSER: browser });
+    expect(ids(report)).not.toContain('no-phone');
+    expect(report.notes[0]).toContain('turned our checker away');
+  });
+
+  it('still reports a real error page', async () => {
+    const net = publicSite('broken.co.uk', SITE);
+    net.routes['https://broken.co.uk/'] = () => html('oops', 500);
+    expect(ids(await check('broken.co.uk', net))).toContain('site-error');
+  });
+
+  it('keeps the www fallback under Cloudflare\'s 50 outside requests', async () => {
+    const net = publicSite('far.co.uk', SITE);
+    for (let i = 0; i < 4; i += 1) net.routes[`https://far.co.uk/${i}`] = () => redirect(`/${i + 1}`);
+    net.routes['https://far.co.uk/'] = () => redirect('/0');
+    net.routes['https://far.co.uk/4'] = () => { throw new TypeError('fetch failed: certificate has expired'); };
+    net.routes['https://www.far.co.uk/'] = () => redirect('https://www.far.co.uk/a');
+    net.routes['https://www.far.co.uk/a'] = () => redirect('https://www.far.co.uk/b');
+    net.routes['https://www.far.co.uk/b'] = () => html(SITE);
+    net.routes['https://www.far.co.uk/robots.txt'] = () => redirect('https://www.far.co.uk/r2.txt');
+    net.routes['https://www.far.co.uk/r2.txt'] = () => new Response('', { status: 404 });
+    net.routes['http://www.far.co.uk/'] = () => redirect('https://www.far.co.uk/');
+    const fetchImpl = fakeNet(net);
+    const res = await handleCheck(post({ url: 'far.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl });
+    const report = await res.json();
+    expect(report.findings.urgent.map((f) => f.id)).toContain('www-broken');
+    expect(fetchImpl.calls.some((c) => c.url === 'https://far.co.uk/4')).toBe(true);
+    expect(fetchImpl.calls.length).toBeLessThanOrEqual(44);
+  });
+});
