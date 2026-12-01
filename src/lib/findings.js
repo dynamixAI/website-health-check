@@ -2,6 +2,7 @@
 // grouped by how urgent each problem is.
 
 import { registeredDomain } from './rdap.js';
+import { pageKind } from './page-kind.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -40,6 +41,22 @@ const THIN_TEXT = 200;
 
 const item = (id, title, detail, fix) => ({ id, title, detail, fix });
 
+// Where each finding comes from, shown on its card so owners know what it's based on.
+// Anything not listed here comes from reading the homepage.
+const FROM_RECORDS = new Set(['domain-gone', 'domain-expired', 'domain-expiring', 'no-address', 'email-bounce', 'email-security', 'free-address']);
+const FROM_VISIT = new Set(['security-warning', 'no-https', 'site-error', 'site-unsafe', 'redirect-loop', 'site-down',
+  'sends-elsewhere', 'www-broken', 'robots-blocked', 'no-https-redirect', 'slow']);
+const SOURCE = { records: 'From official records', visit: 'From visiting your site', page: 'From reading your homepage' };
+
+function sourceOf(id) {
+  if (FROM_RECORDS.has(id)) return SOURCE.records;
+  if (FROM_VISIT.has(id)) return SOURCE.visit;
+  return SOURCE.page;
+}
+
+// true when the facts show some way to find or use a phone number
+const hasPhone = (f) => f.telLinks > 0 || Boolean(f.phoneText) || f.phoneInCode;
+
 // input:
 //   host        the address that was checked
 //   dns         { exists, noSuchDomain }
@@ -49,12 +66,15 @@ const item = (id, title, detail, fix) => ({ id, title, detail, fix });
 //   facts       from extractFacts, or null
 //   email       { hasMx, hasSpf, hasDmarc }
 //   extras      { www: { host, ok }, http: { servesPage, toHttps }, robotsBlocked, robotsOk } from the follow-up checks
+//   reading     { kind, browser, raw } how the homepage was read (see page-kind.js):
+//               browser is 'not-needed', 'used' or 'unavailable', raw is the facts from the page code
 //   now         Date
-export function buildReport({ host, dns, domain, page, httpPage, facts, email, extras = {}, now = new Date() }) {
+export function buildReport({ host, dns, domain, page, httpPage, facts, email, extras = {}, reading = null, now = new Date() }) {
   const urgent = [];
   const soon = [];
   const nice = [];
   const good = [];
+  const notes = [];
 
   // the domain itself; skipped for free builder addresses, which aren't the owner's
   const platform = sharedPlatform(host);
@@ -147,13 +167,35 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
         'Ask your developer to remove the "noindex" setting.'));
     }
 
-    // fix soon
-    // a page built by JavaScript looks empty to us, so we don't claim missing contact details
+    // how we read the page; older callers pass only the page code
+    const read = reading || { kind: pageKind(facts), browser: 'not-needed', raw: facts };
+    const raw = read.raw || facts;
+    const rawThin = (raw.sampleText || '').length < THIN_TEXT;
     const thin = (facts.sampleText || '').length < THIN_TEXT;
-    if (thin) {
-      nice.push(item('needs-javascript', 'Most of your homepage needs JavaScript to appear',
-        'Before JavaScript runs, your homepage is almost empty, so we couldn\'t check your phone number or contact details. Some search engines see it the same way.',
-        'Make sure your business name, what you do, your area and your phone number are in the page text. Your website builder\'s SEO settings can help.'));
+    // we couldn't see the finished page, so we don't claim anything is missing from it
+    const unsure = read.browser === 'unavailable' || (thin && read.kind === 'shell' && read.browser !== 'used');
+    if (read.browser === 'unavailable') {
+      notes.push('We couldn\'t fully read your homepage, so we\'ve left out the checks that depend on it, such as your phone number and contact details.');
+    }
+
+    // what AI assistants see: they read the page code and don't run JavaScript
+    if (rawThin && read.browser === 'used' && !thin) {
+      soon.push(item('hidden-from-ai', 'AI assistants can\'t read your homepage',
+        'The words on your homepage only appear once it runs in a visitor\'s browser. ChatGPT and other AI assistants read the page without running it, so they see an almost empty page and can\'t recommend you.',
+        'Ask your developer or website builder about "pre-rendering" or "server-side rendering", so your business name, services, area and phone number are in the page itself.'));
+    } else if (rawThin) {
+      soon.push(item('hidden-from-ai', 'Your homepage has almost no words for search engines and AI to read',
+        'We found very little text on your homepage. Google, ChatGPT and other AI assistants judge your business by its words, so they have little to go on.',
+        'Make sure your business name, what you do, your area and your phone number are written on the page. Your website builder\'s SEO settings can help.'));
+    } else if (read.browser === 'used' && !hasPhone(raw) && hasPhone(facts)) {
+      nice.push(item('phone-hidden-from-ai', 'AI assistants can\'t see your phone number',
+        'Your number only appears once your homepage runs in a visitor\'s browser. ChatGPT and other AI assistants read the page without running it, so they can\'t pass your number on.',
+        'Put your phone number in the page itself, for example in the footer, as a tap-to-call link.'));
+    }
+
+    // fix soon
+    if (unsure) {
+      // nothing: see the note above
     } else if (facts.telLinks === 0 && facts.phoneText) {
       soon.push(item('no-tap-to-call', 'Customers can\'t tap your number to call',
         `Your number (${facts.phoneText}) is on the page, but on a phone people can't tap it to ring you. They have to copy it, and many won't.`,
@@ -166,7 +208,7 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
     if (facts.telLinks > 0) good.push('Customers can tap your phone number to call you.');
     const canContact = facts.hasForm || facts.emails.length > 0 || facts.telLinks > 0
       || facts.contactLink || facts.phoneText || facts.phoneInCode;
-    if (!thin && !canContact) {
+    if (!unsure && !canContact) {
       soon.push(item('no-contact', 'No easy way to contact you',
         'There\'s no phone number, email address, contact form or contact page link on your homepage.',
         'Add a short contact form or a clear email address.'));
@@ -198,14 +240,14 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
         `Your homepage says it uses ${facts.cms.name} ${facts.cms.version}. Out-of-date sites are one of the most common ways small business websites get hacked.`,
         `Ask your developer to update ${facts.cms.name}, your theme and your plugins, and to keep them updated.`));
     }
-    if (facts.hasForm && !facts.hasPrivacy) {
+    if (!unsure && facts.hasForm && !facts.hasPrivacy) {
       soon.push(item('no-privacy', 'No privacy policy link',
         'Your site has a form that collects people\'s details, but we couldn\'t see a link to a privacy policy. UK data protection rules expect you to explain how you use those details.',
         'Add a short privacy policy page and link to it from your footer and your form.'));
     }
 
     // nice to have
-    if (!thin && !facts.hasAddress && (host.endsWith('.uk') || facts.phoneText)) {
+    if (!unsure && !facts.hasAddress && (host.endsWith('.uk') || facts.phoneText)) {
       nice.push(item('no-location', 'No address or postcode on your homepage',
         'Google uses your address to decide who sees you in local "near me" searches. If you work from home, your town and the areas you cover still help.',
         'Add your address, or your town and postcode, and keep it the same as your Google Business Profile.'));
@@ -282,11 +324,14 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
     }
   }
 
+  for (const f of [...urgent, ...soon, ...nice]) f.from = sourceOf(f.id);
+
   return {
     site: host,
     checkedAt: now.toISOString(),
     summary: { urgent: urgent.length, soon: soon.length, nice: nice.length },
     findings: { urgent, soon, nice },
     good,
+    notes,
   };
 }

@@ -26,6 +26,19 @@ After the homepage loads, three small requests run side by side: the www (or non
 
 Cloudflare allows 50 outside requests per check on the free plan. The worst case is 44: the human check, DNS, the registry lookup, email records, a homepage with 5 redirects, and every follow-up request redirecting as far as it's allowed. A test fails if this ever goes over 44.
 
+## The browser (`render.js`)
+
+Some homepages are opened in Cloudflare's browser (Browser Run) so content built by JavaScript can be read. Cloudflare warns against turning this into an open rendering service, so:
+
+- it only runs after every guard above has passed, and only on the homepage address our own fetch ended up at, which has already passed the address, DNS and redirect checks
+- it only runs for pages that need it (see [checks.md](checks.md#pages-built-by-javascript)); most sites never touch it
+- images, video, fonts and stylesheets are blocked, so it only loads the page and its scripts
+- the browser runs on Cloudflare's network, not ours, so it can't reach anything private of ours
+- what it returns is only read for facts, cut to 1MB, and never sent back to the visitor
+- any failure, slowness or empty answer means "couldn't read", never a finding
+
+The browser makes its own requests for the page's scripts, which don't count towards the 50 outside requests per check.
+
 ## Limits
 
 | Limit | Value |
@@ -35,6 +48,7 @@ Cloudflare allows 50 outside requests per check on the free plan. The worst case
 | page fetched | 1MB, HTML and text only |
 | time per fetch | 8 seconds |
 | whole check | 25 seconds |
+| browser | at most 12 seconds, one page, only when needed |
 | checks per visitor | 5 a minute |
 | checks per target website | 10 a minute |
 | follow-up requests | 5 seconds each; www up to 2 redirects, robots.txt 1, http none |

@@ -33,6 +33,11 @@ namespace_id = "2102"
   limit = 10
   period = 60
 
+# Cloudflare's browser, used only to read homepages built by JavaScript
+# (see docs/checks.md). Free plan: 10 browser minutes a day.
+[browser]
+binding = "BROWSER"
+
 [vars]
 ENVIRONMENT = "production"
 # public Turnstile site key, filled in during setup

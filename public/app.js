@@ -94,6 +94,7 @@
         const card = el('article', null, 'finding pop');
         card.style.setProperty('--i', n);
         n += 1;
+        if (f.from) card.appendChild(el('span', f.from, 'from'));
         card.appendChild(el('h3', f.title));
         card.appendChild(el('p', f.detail));
         const fix = el('p', null, 'fix');
@@ -103,6 +104,14 @@
         list.appendChild(card);
       }
       section.appendChild(list);
+      groupsEl.appendChild(section);
+    }
+
+    // anything we couldn't check, said plainly
+    if (Array.isArray(report.notes) && report.notes.length) {
+      const section = el('section', null, 'group note');
+      section.appendChild(el('span', 'Worth knowing', 'label'));
+      report.notes.forEach((t) => section.appendChild(el('p', t, 'note-text')));
       groupsEl.appendChild(section);
     }
 

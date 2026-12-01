@@ -126,6 +126,55 @@ describe('handleCheck results', () => {
     expect(report.good).toContain('Visitors who type http:// are sent to the secure version.');
   });
 
+  it('opens an empty JavaScript shell in a browser before judging it', async () => {
+    const shell = '<html><head><title>Agha</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>';
+    const finished = `<html><body>${'<a href="/menu">Menu</a>'.repeat(10)}<p>${'Fresh Indian food in Wigan, delivered hot. '.repeat(8)}</p>
+      <a href="tel:01942111222">01942 111222</a><p>WN5 9AB</p><a href="/contact">Contact</a></body></html>`;
+    const fetchImpl = fakeNet(publicSite('agha.co.uk', shell));
+    const browser = { calls: 0, quickAction() { this.calls += 1; return Promise.resolve(new Response(finished)); } };
+    const res = await handleCheck(post({ url: 'agha.co.uk', token: 'good-token' }), prodEnv({ BROWSER: browser }), { fetchImpl, now: () => new Date('2026-11-30T12:00:00Z') });
+    const report = await res.json();
+    const all = [...report.findings.urgent, ...report.findings.soon, ...report.findings.nice].map((f) => f.id);
+    expect(browser.calls).toBe(1);
+    expect(all).toContain('hidden-from-ai');
+    expect(all).not.toContain('no-phone');
+    expect(all).not.toContain('no-contact');
+    expect(report.good).toContain('Customers can tap your phone number to call you.');
+    expect(JSON.stringify(report)).not.toContain('WN5 9AB');
+  });
+
+  it('confirms a missing phone number in a browser before reporting it', async () => {
+    const app = `<html><head><title>Inns</title></head><body><script src="/app.js"></script><div id="root">${'<a href="/pub">Pub</a>'.repeat(30)}<p>${'Country pubs with rooms across the Peak District. '.repeat(6)}</p></div></body></html>`;
+    const withFooter = app.replace('</div></body>', '<footer><a href="tel:01629000111">Call us</a><a href="/contact">Customer support</a><p>DE45 1AA</p></footer></div></body>');
+    const fetchImpl = fakeNet(publicSite('inns.co.uk', app));
+    const browser = { quickAction: () => Promise.resolve(new Response(withFooter)) };
+    const res = await handleCheck(post({ url: 'inns.co.uk', token: 'good-token' }), prodEnv({ BROWSER: browser }), { fetchImpl, now: () => new Date('2026-11-30T12:00:00Z') });
+    const report = await res.json();
+    const all = [...report.findings.urgent, ...report.findings.soon, ...report.findings.nice].map((f) => f.id);
+    expect(all).not.toContain('no-phone');
+    expect(all).not.toContain('no-contact');
+    expect(all).toContain('phone-hidden-from-ai');
+  });
+
+  it('leaves out page checks honestly when the browser is unavailable', async () => {
+    const app = `<html><body><script src="/app.js"></script><div id="root">${'<a href="/pub">Pub</a>'.repeat(30)}<p>${'Country pubs with rooms across the Peak District. '.repeat(6)}</p></div></body></html>`;
+    const fetchImpl = fakeNet(publicSite('inns.co.uk', app));
+    const browser = { quickAction: () => Promise.reject(new Error('limit reached')) };
+    const res = await handleCheck(post({ url: 'inns.co.uk', token: 'good-token' }), prodEnv({ BROWSER: browser }), { fetchImpl });
+    const report = await res.json();
+    const all = [...report.findings.urgent, ...report.findings.soon, ...report.findings.nice].map((f) => f.id);
+    expect(all).not.toContain('no-phone');
+    expect(all).not.toContain('no-contact');
+    expect(report.notes[0]).toContain('couldn\'t fully read');
+  });
+
+  it('doesn\'t open a normal page in a browser', async () => {
+    const fetchImpl = fakeNet(publicSite('smith.co.uk', SITE));
+    const browser = { calls: 0, quickAction() { this.calls += 1; return Promise.resolve(''); } };
+    await handleCheck(post({ url: 'smith.co.uk', token: 'good-token' }), prodEnv({ BROWSER: browser }), { fetchImpl });
+    expect(browser.calls).toBe(0);
+  });
+
   it('reports a lapsed domain', async () => {
     const fetchImpl = fakeNet({ dns: {}, rdap: {} });
     const res = await handleCheck(post({ url: 'gone.co.uk', token: 'good-token' }), prodEnv(), { fetchImpl });

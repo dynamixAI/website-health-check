@@ -115,18 +115,25 @@ export function extractFacts(html, { now = new Date() } = {}) {
 
   const hasForm = /<form\b/i.test(page);
 
+  // signs the page is a JavaScript app: an empty box the app fills in, or a framework's own markers
+  const appMarkers = /id=["'](?:root|app|__next|__nuxt|___gatsby)["']|__NEXT_DATA__|\/_next\/|__NUXT__|ng-version|data-v-app/i.test(page);
+  // "please turn on JavaScript" messages only matter on pages that need it
+  const jsNotice = /<noscript\b[^<>]{0,200}>[^<]{0,400}(?:enable|turn on|requires?)\s{1,3}javascript/i.test(page);
+
   // one pass over images, scripts, frames and stylesheets:
   // anything loaded over plain http breaks the padlock
   const insecure = (url) => /^http:\/\//i.test(url || '');
   let mixedContent = 0;
   let images = 0;
   let missingAlt = 0; // alt="" is fine, it marks decoration
+  let scripts = 0; // only real code, not data blocks such as business details
   for (const t of tags(page, '(?:img|script|iframe|link)', 1000)) {
     const name = t.slice(1, 4).toLowerCase();
     if (name === 'lin') {
       if (/stylesheet/i.test(attr(t, 'rel') || '') && insecure(attr(t, 'href'))) mixedContent += 1;
       continue;
     }
+    if (name === 'scr' && !/json/i.test(attr(t, 'type') || '')) scripts += 1;
     if (insecure(attr(t, 'src'))) mixedContent += 1;
     if (name === 'img') {
       images += 1;
@@ -174,6 +181,10 @@ export function extractFacts(html, { now = new Date() } = {}) {
     freeEmails,
     hasForm,
     copyrightYear,
+    linkCount: links.length,
+    scripts,
+    appMarkers,
+    jsNotice,
     phoneText,
     phoneInCode,
     contactLink,

@@ -118,13 +118,45 @@ describe('buildReport', () => {
     const r = buildReport({ ...base, facts: { ...okFacts, telLinks: 0, hasForm: false, emails: [], sampleText: 'Loading' } });
     expect(ids(r.findings.soon)).not.toContain('no-tap-to-call');
     expect(ids(r.findings.soon)).not.toContain('no-contact');
-    expect(ids(r.findings.nice)).toContain('needs-javascript');
+    expect(ids(r.findings.soon)).toContain('hidden-from-ai');
+  });
+
+  it('labels each finding with where it came from', () => {
+    const r = buildReport({ ...base, domain: { known: true, registered: true, expires: '2026-12-10T00:00:00Z' }, facts: { ...okFacts, title: '' } });
+    expect(r.findings.urgent.find((f) => f.id === 'domain-expiring').from).toBe('From official records');
+    expect(r.findings.nice.find((f) => f.id === 'no-title').from).toBe('From reading your homepage');
+  });
+
+  it('leaves out missing-detail checks and says so when the page could not be fully read', () => {
+    const app = { ...okFacts, telLinks: 0, phoneText: '', phoneInCode: false, hasForm: false, emails: [], hasAddress: false, contactLink: false };
+    const r = buildReport({ ...base, facts: app, reading: { kind: 'app', browser: 'unavailable', raw: app } });
+    const all = ids([...r.findings.urgent, ...r.findings.soon, ...r.findings.nice]);
+    expect(all).not.toContain('no-phone');
+    expect(all).not.toContain('no-contact');
+    expect(all).not.toContain('no-location');
+    expect(r.notes[0]).toContain('couldn\'t fully read');
+  });
+
+  it('says AI assistants can\'t see a phone number that only appears after JavaScript', () => {
+    const raw = { ...okFacts, telLinks: 0, phoneText: '', phoneInCode: false };
+    const r = buildReport({ ...base, facts: okFacts, reading: { kind: 'app', browser: 'used', raw } });
+    expect(ids(r.findings.nice)).toContain('phone-hidden-from-ai');
+    expect(ids(r.findings.soon)).not.toContain('no-phone');
+    expect(r.notes).toEqual([]);
+  });
+
+  it('says AI assistants can\'t read a homepage that is empty until JavaScript runs', () => {
+    const raw = { ...okFacts, telLinks: 0, phoneText: '', hasForm: false, emails: [], sampleText: '' };
+    const r = buildReport({ ...base, facts: okFacts, reading: { kind: 'shell', browser: 'used', raw } });
+    const ai = r.findings.soon.find((f) => f.id === 'hidden-from-ai');
+    expect(ai.title).toBe('AI assistants can\'t read your homepage');
+    expect(ids(r.findings.soon)).not.toContain('no-contact');
   });
 
   it('still flags missing contact details on a normal page', () => {
     const r = buildReport({ ...base, facts: { ...okFacts, telLinks: 0, phoneText: '', hasForm: false, emails: [] } });
     expect(ids(r.findings.soon)).toEqual(expect.arrayContaining(['no-phone', 'no-contact']));
-    expect(ids(r.findings.nice)).not.toContain('needs-javascript');
+    expect(ids(r.findings.soon)).not.toContain('hidden-from-ai');
   });
 
   it('says nothing about the phone or contact when the number is only in the page code', () => {

@@ -20,7 +20,8 @@ It runs as a single Cloudflare Worker. The page is plain HTML, CSS and JavaScrip
 2. Looks up the domain's expiry date and email records
 3. Fetches the homepage once, following redirects carefully
 4. Checks the www and http versions of the address and robots.txt
-5. Reads a few facts from the HTML and turns them into a report
+5. Works out how the homepage was built and, for pages built by JavaScript, opens it in Cloudflare's browser to see what visitors see
+6. Reads a few facts from the page and turns them into a report
 
 It never sends the website's HTML back to the visitor, and it keeps nothing. See [docs/architecture.md](docs/architecture.md).
 

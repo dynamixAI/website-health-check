@@ -11,6 +11,8 @@ import { domainInfo, registeredDomain } from '../lib/rdap.js';
 import { extractFacts } from '../lib/html-facts.js';
 import { buildReport, sharedPlatform } from '../lib/findings.js';
 import { blocksWholeSite } from '../lib/robots.js';
+import { pageKind, needsBrowser } from '../lib/page-kind.js';
+import { renderPage, RENDER_TIMEOUT_MS } from '../lib/render.js';
 import { verifyTurnstile } from '../lib/turnstile.js';
 
 export const MAX_BODY_BYTES = 4096;
@@ -90,9 +92,27 @@ export async function extraChecks(host, finalUrl, { fetchImpl, resolveImpl }) {
   return Object.assign({}, ...(await Promise.all(tasks)));
 }
 
+// Reads the homepage the right way for how it was built (see page-kind.js).
+// Returns the facts to report on, plus how we read them.
+async function readHomepage(html, finalUrl, browser, now, timeLeftMs) {
+  const raw = extractFacts(html, { now });
+  const kind = pageKind(raw);
+  if (!needsBrowser(kind, raw)) return { facts: raw, reading: { kind, browser: 'not-needed', raw } };
+  // the browser has to finish before the whole check runs out of time
+  const timeoutMs = Math.min(RENDER_TIMEOUT_MS, timeLeftMs - 5000);
+  const rendered = timeoutMs >= 4000 ? await renderPage(browser, finalUrl, { timeoutMs }) : null;
+  if (!rendered) return { facts: raw, reading: { kind, browser: 'unavailable', raw } };
+  const seen = extractFacts(rendered, { now });
+  // a number in the page's hidden business details still counts as findable
+  seen.phoneInCode = seen.phoneInCode || raw.phoneInCode;
+  return { facts: seen, reading: { kind, browser: 'used', raw } };
+}
+
 // Runs every check for one host and builds the report
 export async function runChecks(host, url, deps = {}) {
-  const { fetchImpl = fetch, now = () => new Date(), resolveImpl = resolvePublicHost } = deps;
+  const { fetchImpl = fetch, now = () => new Date(), resolveImpl = resolvePublicHost, browser = null } = deps;
+  const started = Date.now();
+  const timeLeft = () => (deps.overallLimitMs || OVERALL_LIMIT_MS) - (Date.now() - started);
   const opts = { fetchImpl };
   const apex = registeredDomain(host);
 
@@ -111,14 +131,24 @@ export async function runChecks(host, url, deps = {}) {
   let page = null;
   let httpPage = null;
   let facts = null;
+  let reading = null;
   let extras = {};
   if (!dnsResult.exists) page = { ok: false, problem: 'no-address' };
   if (dnsResult.exists) {
     try {
       const res = await safeFetch(url, { fetchImpl, resolveImpl });
       page = { ok: true, status: res.status, finalUrl: res.finalUrl, timeMs: res.timeMs };
-      facts = extractFacts(res.body, { now: now() });
-      if (res.status < 400) extras = await extraChecks(host, res.finalUrl, { fetchImpl, resolveImpl });
+      if (res.status < 400) {
+        // the follow-up checks and the browser (if needed) run side by side
+        const [read, more] = await Promise.all([
+          readHomepage(res.body, res.finalUrl, browser, now(), timeLeft()),
+          extraChecks(host, res.finalUrl, { fetchImpl, resolveImpl }),
+        ]);
+        ({ facts, reading } = read);
+        extras = more;
+      } else {
+        facts = extractFacts(res.body, { now: now() });
+      }
     } catch (err) {
       if (!(err instanceof FetchProblem)) throw err;
       page = { ok: false, problem: err.kind };
@@ -134,7 +164,7 @@ export async function runChecks(host, url, deps = {}) {
     }
   }
 
-  return buildReport({ host, dns: dnsResult, domain, page, httpPage, facts, email, extras, now: now() });
+  return buildReport({ host, dns: dnsResult, domain, page, httpPage, facts, email, extras, reading, now: now() });
 }
 
 export async function handleCheck(request, env = {}, deps = {}) {
@@ -196,7 +226,7 @@ export async function handleCheck(request, env = {}, deps = {}) {
     timer = setTimeout(() => reject(new Error('deadline')), deps.overallLimitMs || OVERALL_LIMIT_MS);
   });
   try {
-    const report = await Promise.race([runChecks(target.host, target.url, deps), deadline]);
+    const report = await Promise.race([runChecks(target.host, target.url, { browser: env.BROWSER, ...deps }), deadline]);
     return json(report);
   } catch (err) {
     if (err instanceof UnsafeHostError || (err && err.name === 'UnsafeHostError')) return problem(400, err.message);

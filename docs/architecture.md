@@ -32,7 +32,7 @@ If the host exists, `safe-fetch.js` fetches the homepage. If that fails because 
 
 Once the homepage has loaded, `extraChecks` in `check.js` fetches the www version, the plain http version and `robots.txt` side by side. `robots.js` reads robots.txt.
 
-`html-facts.js` pulls a handful of facts out of the HTML. `findings.js` turns facts into wording. The whole check has a 25 second limit.
+`html-facts.js` pulls a handful of facts out of the HTML. `page-kind.js` works out whether the page is finished, an app or an empty shell, and if needed `render.js` opens it in Cloudflare's browser at the same time as the follow-up checks (see [checks.md](checks.md#pages-built-by-javascript)). `findings.js` turns facts into wording. The whole check has a 25 second limit, and the browser is given whatever is left, minus 5 seconds, up to 12 seconds.
 
 ## Modules
 
@@ -45,6 +45,8 @@ Once the homepage has loaded, `extraChecks` in `check.js` fetches the www versio
 | `rdap.js` | domain expiry from the registry |
 | `html-facts.js` | reads facts from HTML without slow patterns |
 | `robots.js` | reads robots.txt and says whether Google is blocked from the whole site |
+| `page-kind.js` | decides how a homepage was built, and whether it needs a browser |
+| `render.js` | opens a homepage in Cloudflare's browser (Browser Run) and returns the finished HTML, or null |
 | `findings.js` | turns facts into the report |
 | `http.js` | JSON responses with strict headers |
 | `turnstile.js` | checks the Turnstile token |

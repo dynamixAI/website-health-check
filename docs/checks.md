@@ -20,7 +20,7 @@
 | `holding-page` | urgent | "coming soon", "parked", "domain for sale" and similar |
 | `noindex` | urgent | the page tells Google not to list it |
 | `no-tap-to-call` | soon | a UK phone number is written on the page but there's no `tel:` link |
-| `no-phone` | soon | no phone number and no `tel:` link (skipped when the number is only in the page code, which means JavaScript builds the page) |
+| `no-phone` | soon | no phone number and no `tel:` link (skipped when the number is only in the page's business details block) |
 | `mixed-content` | soon | images, scripts, frames or stylesheets load over `http://` on an https page |
 | `old-cms` | soon | the page says it runs WordPress older than 6.4, or Drupal older than 10 |
 | `no-privacy` | soon | the page has a form but no link or text mentioning a privacy policy |
@@ -29,7 +29,8 @@
 | `free-email` | soon | a Gmail, Hotmail or similar address is shown |
 | `old-copyright` | soon | copyright year is older than last year |
 | `not-mobile` | soon | no viewport tag, so phones show a shrunken page |
-| `needs-javascript` | nice | the homepage is almost empty before JavaScript runs, so contact checks are skipped rather than guessed |
+| `hidden-from-ai` | soon | the page code has under 200 characters of text. Worded as "AI assistants can't read your homepage" when the browser shows a full page, otherwise "almost no words" |
+| `phone-hidden-from-ai` | nice | the phone number only appears after JavaScript runs |
 | `no-location` | nice | no UK postcode or structured address, on a .uk site or one with a UK phone number |
 | `no-share-image` | nice | no `og:image` tag |
 | `missing-alt` | nice | 3 or more images and more than half have no `alt` attribute |
@@ -40,10 +41,33 @@
 
 Inconclusive follow-up checks (a timeout on the www version, say) report nothing rather than a guess.
 
+Every finding carries a `from` label: "From official records" (registry and DNS), "From visiting your site" (connections, redirects, robots.txt, speed) or "From reading your homepage".
+
+## Pages built by JavaScript
+
+Websites are built three ways, and the page code means different things for each:
+
+| Kind | Example | What the code shows |
+| --- | --- | --- |
+| finished page | static sites, WordPress, most builders | everything a visitor sees |
+| app | React or Next.js sites with some content in the code | most of the page, but parts (often the footer with the phone number) are added later |
+| shell | takeaway platforms, single-page apps | an empty box, filled in by JavaScript |
+
+`page-kind.js` decides which one a homepage is, from the code alone:
+
+- no scripts at all: finished page, whatever else it looks like
+- under 200 characters of text, or an app marker (`id="root"`, `__NEXT_DATA__`, `/_next/`, `__NUXT__`, `ng-version` and similar) with under 5 links, or a "please enable JavaScript" notice with under 15 links: shell
+- an app marker otherwise: app
+- anything else: finished page
+
+A shell is always opened in Cloudflare's browser (`render.js`). An app is only opened when something would be reported missing (phone, contact, address, privacy policy), to confirm it before saying so. A finished page never is. The facts from the browser are what the report uses, and comparing them with the code gives the AI findings: AI assistants such as ChatGPT read the code without running JavaScript, while Google does run it.
+
+If the browser is busy, out of its daily allowance or too slow, missing-detail findings are left out and the report adds a note: "We couldn't fully read your homepage, so we've left out the checks that depend on it". We'd rather say nothing than say something wrong.
+
 ## What we don't check
 
 - pages other than the homepage (apart from robots.txt and the www and http versions of the address)
-- anything that needs JavaScript to appear (some Wix, Square and Squarespace content). When a page is nearly empty without JavaScript, the report says so instead of claiming the contact details are missing
+- content that only appears after a click, a cookie banner or a login
 - search rankings or reviews
 
 These limits are explained on the about page.
