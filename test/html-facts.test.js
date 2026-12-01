@@ -81,6 +81,18 @@ describe('extractFacts', () => {
     expect(f.cms).toBe(null);
   });
 
+  it('notices a phone number that is only in the page code, and contact links', () => {
+    const page = '<script type="application/ld+json">{"telephone":"01942 583386"}</script>'
+      + '<div id="app">Loading menu</div><a href="/contact-us">Contact Us</a>';
+    const f = extractFacts(page, { now: NOW });
+    expect(f.phoneText).toBe('');
+    expect(f.phoneInCode).toBe(true);
+    expect(f.contactLink).toBe(true);
+    const plain = extractFacts('<p>Call 01942 583386</p>', { now: NOW });
+    expect(plain.phoneInCode).toBe(false);
+    expect(plain.contactLink).toBe(false);
+  });
+
   it('ignores years in the future', () => {
     expect(extractFacts('<p>© 2099</p>', { now: NOW }).copyrightYear).toBe(null);
   });

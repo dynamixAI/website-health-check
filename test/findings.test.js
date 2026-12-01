@@ -127,6 +127,19 @@ describe('buildReport', () => {
     expect(ids(r.findings.nice)).not.toContain('needs-javascript');
   });
 
+  it('says nothing about the phone or contact when the number is only in the page code', () => {
+    const r = buildReport({ ...base, facts: { ...okFacts, telLinks: 0, phoneText: '', phoneInCode: true, hasForm: false, emails: [] } });
+    expect(ids(r.findings.soon)).not.toContain('no-phone');
+    expect(ids(r.findings.soon)).not.toContain('no-contact');
+  });
+
+  it('counts a contact page link or a phone number as a way to get in touch', () => {
+    const none = { ...okFacts, telLinks: 0, phoneText: '', hasForm: false, emails: [] };
+    expect(ids(buildReport({ ...base, facts: { ...none, contactLink: true } }).findings.soon)).not.toContain('no-contact');
+    expect(ids(buildReport({ ...base, facts: { ...none, phoneText: '01942 000000' } }).findings.soon)).not.toContain('no-contact');
+    expect(ids(buildReport({ ...base, facts: none }).findings.soon)).toContain('no-contact');
+  });
+
   it('warns when emails to the site\'s own address will bounce', () => {
     const r = buildReport({ ...base, email: { hasMx: false, hasSpf: false, hasDmarc: false } });
     expect(ids(r.findings.urgent)).toContain('email-bounce');

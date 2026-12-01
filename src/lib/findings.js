@@ -158,15 +158,17 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
       soon.push(item('no-tap-to-call', 'Customers can\'t tap your number to call',
         `Your number (${facts.phoneText}) is on the page, but on a phone people can't tap it to ring you. They have to copy it, and many won't.`,
         'Make your phone number a tap-to-call link.'));
-    } else if (facts.telLinks === 0) {
+    } else if (facts.telLinks === 0 && !facts.phoneInCode) {
       soon.push(item('no-phone', 'No phone number on your homepage',
         'We couldn\'t see a phone number, so customers who want to ring you have to go looking.',
         'Put your number near the top of the page as a tap-to-call link.'));
     }
     if (facts.telLinks > 0) good.push('Customers can tap your phone number to call you.');
-    if (!thin && !facts.hasForm && facts.emails.length === 0) {
+    const canContact = facts.hasForm || facts.emails.length > 0 || facts.telLinks > 0
+      || facts.contactLink || facts.phoneText || facts.phoneInCode;
+    if (!thin && !canContact) {
       soon.push(item('no-contact', 'No easy way to contact you',
-        'There\'s no contact form or email address on your homepage.',
+        'There\'s no phone number, email address, contact form or contact page link on your homepage.',
         'Add a short contact form or a clear email address.'));
     }
     if (facts.freeEmails.length > 0) {

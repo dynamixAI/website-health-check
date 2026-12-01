@@ -147,6 +147,8 @@ export function extractFacts(html, { now = new Date() } = {}) {
 
   const phoneMatch = text.match(PHONE_RE);
   const phoneText = phoneMatch ? clean(phoneMatch[0], 30) : '';
+  const phoneInCode = !phoneText && PHONE_RE.test(page);
+  const contactLink = links.some((h) => /contact/i.test(h));
   const hasAddress = hasSchemaAddress || POSTCODE_RE.test(text);
   const hasPrivacy = links.some((h) => /privacy|cookie/i.test(h)) || /privacy (policy|notice)/i.test(text);
 
@@ -173,6 +175,8 @@ export function extractFacts(html, { now = new Date() } = {}) {
     hasForm,
     copyrightYear,
     phoneText,
+    phoneInCode,
+    contactLink,
     hasAddress,
     hasPrivacy,
     mixedContent,

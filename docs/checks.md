@@ -20,12 +20,12 @@
 | `holding-page` | urgent | "coming soon", "parked", "domain for sale" and similar |
 | `noindex` | urgent | the page tells Google not to list it |
 | `no-tap-to-call` | soon | a UK phone number is written on the page but there's no `tel:` link |
-| `no-phone` | soon | no phone number and no `tel:` link |
+| `no-phone` | soon | no phone number and no `tel:` link (skipped when the number is only in the page code, which means JavaScript builds the page) |
 | `mixed-content` | soon | images, scripts, frames or stylesheets load over `http://` on an https page |
 | `old-cms` | soon | the page says it runs WordPress older than 6.4, or Drupal older than 10 |
 | `no-privacy` | soon | the page has a form but no link or text mentioning a privacy policy |
 | `no-https-redirect` | soon | `http://` serves the page instead of redirecting |
-| `no-contact` | soon | no form, email or phone link |
+| `no-contact` | soon | no phone number, `tel:` link, email, form or link to a contact page |
 | `free-email` | soon | a Gmail, Hotmail or similar address is shown |
 | `old-copyright` | soon | copyright year is older than last year |
 | `not-mobile` | soon | no viewport tag, so phones show a shrunken page |
