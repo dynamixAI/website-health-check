@@ -119,6 +119,23 @@ describe('extractFacts', () => {
     }
   });
 
+  it('reads the footer of a big page whose bulk is scripts and styles', () => {
+    const big = `<script>${'var x = 1;'.repeat(20_000)}</script><style>${'.a{}'.repeat(20_000)}</style><svg>${'<path d="M0"/>'.repeat(5_000)}</svg>`;
+    const page = `<title>Iso</title>${big}<main>${'<a href="/m">Menu</a>'.repeat(60)}</main>${big}<footer>copyright 2019</footer>${big}`;
+    expect(page.length).toBeGreaterThan(500_000);
+    const f = extractFacts(page, { now: NOW });
+    expect(f.copyrightYear).toBe(2019);
+    expect(f.linkCount).toBe(60);
+    expect(f.scripts).toBe(3);
+  });
+
+  it('only counts a hidden number when it is in the business details', () => {
+    const tracking = '<script>var id = "01234567890";</script><p>Hello</p>';
+    expect(extractFacts(tracking, { now: NOW }).phoneInCode).toBe(false);
+    const micro = '<span itemprop="telephone" content="01942 583386"></span>';
+    expect(extractFacts(micro, { now: NOW }).phoneInCode).toBe(true);
+  });
+
   it('keeps the top and bottom of very large pages', () => {
     const page = `<title>Top</title>${'x'.repeat(2_000_000)}<footer>© 2026</footer>`;
     const f = extractFacts(page, { now: NOW });

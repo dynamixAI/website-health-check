@@ -200,7 +200,12 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
       soon.push(item('no-tap-to-call', 'Customers can\'t tap your number to call',
         `Your number (${facts.phoneText}) is on the page, but on a phone people can't tap it to ring you. They have to copy it, and many won't.`,
         'Make your phone number a tap-to-call link.'));
-    } else if (facts.telLinks === 0 && !facts.phoneInCode) {
+    } else if (facts.telLinks === 0 && facts.phoneInCode) {
+      // the number is only in the hidden business details: Google sees it, visitors don't
+      soon.push(item('phone-not-shown', 'Your phone number isn\'t shown on your homepage',
+        'Your number is in your page\'s hidden business details, so Google can find it, but visitors can\'t see it or tap it to ring you.',
+        'Put your number near the top of the page as a tap-to-call link.'));
+    } else if (facts.telLinks === 0) {
       soon.push(item('no-phone', 'No phone number on your homepage',
         'We couldn\'t see a phone number, so customers who want to ring you have to go looking.',
         'Put your number near the top of the page as a tap-to-call link.'));

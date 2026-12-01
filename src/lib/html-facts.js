@@ -83,7 +83,26 @@ export function parseCms(generator) {
   return null;
 }
 
-// Big pages: keep the top (head and header) and the bottom (footer), where the facts live
+// Phone numbers in the page's hidden business details (structured data), which Google reads
+// but visitors don't see. Only looks next to the word "telephone", so the work stays small.
+function phoneInDetails(html, limit = 50) {
+  const lower = html.toLowerCase();
+  let at = lower.indexOf('telephone');
+  let seen = 0;
+  while (at !== -1 && seen < limit) {
+    seen += 1;
+    const near = html.slice(at + 9, at + 90);
+    // "telephone": "01942 123456", or itemprop="telephone" content="01942 123456"
+    if (/^["']?\s{0,5}[:=]/.test(near) || /^["'][^<>]{0,30}content=/.test(near)) {
+      if (PHONE_RE.test(near)) return true;
+    }
+    at = lower.indexOf('telephone', at + 9);
+  }
+  return false;
+}
+
+// Big pages: keep the top (head and header) and the bottom (footer), where the facts live.
+// This runs after scripts, styles and drawings are taken out, so it rarely cuts anything.
 export const ANALYSE_HEAD = 120_000;
 export const ANALYSE_TAIL = 60_000;
 function trimForAnalysis(html) {
@@ -92,7 +111,9 @@ function trimForAnalysis(html) {
 }
 
 export function extractFacts(html, { now = new Date() } = {}) {
-  const page = trimForAnalysis(typeof html === 'string' ? html : '');
+  const full = typeof html === 'string' ? html : '';
+  // scripts, styles and drawings make up most of a big page, and none of it is what visitors read
+  const page = trimForAnalysis(stripBlocks(stripBlocks(stripBlocks(full, 'script'), 'style'), 'svg'));
 
   const titleMatch = page.match(/<title\b[^<>]{0,500}>([^<]{0,1000})<\/title>/i);
   const title = titleMatch ? clean(titleMatch[1], 200) : '';
@@ -116,7 +137,7 @@ export function extractFacts(html, { now = new Date() } = {}) {
   const hasForm = /<form\b/i.test(page);
 
   // signs the page is a JavaScript app: an empty box the app fills in, or a framework's own markers
-  const appMarkers = /id=["'](?:root|app|__next|__nuxt|___gatsby)["']|__NEXT_DATA__|\/_next\/|__NUXT__|ng-version|data-v-app/i.test(page);
+  const appMarkers = /id=["'](?:root|app|__next|__nuxt|___gatsby)["']|__NEXT_DATA__|\/_next\/|__NUXT__|ng-version|data-v-app/i.test(full);
   // "please turn on JavaScript" messages only matter on pages that need it
   const jsNotice = /<noscript\b[^<>]{0,200}>[^<]{0,400}(?:enable|turn on|requires?)\s{1,3}javascript/i.test(page);
 
@@ -127,7 +148,8 @@ export function extractFacts(html, { now = new Date() } = {}) {
   let images = 0;
   let missingAlt = 0; // alt="" is fine, it marks decoration
   let scripts = 0; // only real code, not data blocks such as business details
-  for (const t of tags(page, '(?:img|script|iframe|link)', 1000)) {
+  const scriptTags = tags(full, 'script', 1000);
+  for (const t of [...tags(page, '(?:img|iframe|link)', 1000), ...scriptTags]) {
     const name = t.slice(1, 4).toLowerCase();
     if (name === 'lin') {
       if (/stylesheet/i.test(attr(t, 'rel') || '') && insecure(attr(t, 'href'))) mixedContent += 1;
@@ -142,11 +164,11 @@ export function extractFacts(html, { now = new Date() } = {}) {
   }
 
   // address details in structured data count as an address
-  const hasSchemaAddress = /PostalAddress|streetAddress/.test(page);
+  const hasSchemaAddress = /PostalAddress|streetAddress/.test(full);
 
   // visible text, roughly: drop scripts, styles and tags
   // tags become spaces; we don't tidy the whole text because that's slow on big pages
-  const text = stripBlocks(stripBlocks(page, 'script'), 'style').replace(/<[^<>]{0,4000}>/g, ' ');
+  const text = page.replace(/<[^<>]{0,4000}>/g, ' ');
 
   const textEmails = findEmails(text);
   const emails = [...new Set([...mailtoEmails, ...textEmails])].filter((e) => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e)).slice(0, 20);
@@ -154,7 +176,7 @@ export function extractFacts(html, { now = new Date() } = {}) {
 
   const phoneMatch = text.match(PHONE_RE);
   const phoneText = phoneMatch ? clean(phoneMatch[0], 30) : '';
-  const phoneInCode = !phoneText && PHONE_RE.test(page);
+  const phoneInCode = !phoneText && phoneInDetails(full);
   const contactLink = links.some((h) => /contact/i.test(h));
   const hasAddress = hasSchemaAddress || POSTCODE_RE.test(text);
   const hasPrivacy = links.some((h) => /privacy|cookie/i.test(h)) || /privacy (policy|notice)/i.test(text);

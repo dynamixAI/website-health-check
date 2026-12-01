@@ -159,10 +159,18 @@ describe('buildReport', () => {
     expect(ids(r.findings.soon)).not.toContain('hidden-from-ai');
   });
 
-  it('says nothing about the phone or contact when the number is only in the page code', () => {
+  it('says the number isn\'t shown when it\'s only in the hidden business details', () => {
     const r = buildReport({ ...base, facts: { ...okFacts, telLinks: 0, phoneText: '', phoneInCode: true, hasForm: false, emails: [] } });
+    expect(ids(r.findings.soon)).toContain('phone-not-shown');
     expect(ids(r.findings.soon)).not.toContain('no-phone');
     expect(ids(r.findings.soon)).not.toContain('no-contact');
+  });
+
+  it('says nothing about the phone when a JavaScript page couldn\'t be fully read', () => {
+    const facts = { ...okFacts, telLinks: 0, phoneText: '', phoneInCode: true, hasForm: false, emails: [] };
+    const r = buildReport({ ...base, facts, reading: { kind: 'app', browser: 'unavailable', raw: facts } });
+    expect(ids(r.findings.soon)).not.toContain('phone-not-shown');
+    expect(ids(r.findings.soon)).not.toContain('no-phone');
   });
 
   it('counts a contact page link or a phone number as a way to get in touch', () => {

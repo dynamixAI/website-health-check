@@ -20,7 +20,8 @@
 | `holding-page` | urgent | "coming soon", "parked", "domain for sale" and similar |
 | `noindex` | urgent | the page tells Google not to list it |
 | `no-tap-to-call` | soon | a UK phone number is written on the page but there's no `tel:` link |
-| `no-phone` | soon | no phone number and no `tel:` link (skipped when the number is only in the page's business details block) |
+| `no-phone` | soon | no phone number anywhere, and no `tel:` link |
+| `phone-not-shown` | soon | the number is only in the page's hidden business details (structured data), so Google sees it but visitors don't |
 | `mixed-content` | soon | images, scripts, frames or stylesheets load over `http://` on an https page |
 | `old-cms` | soon | the page says it runs WordPress older than 6.4, or Drupal older than 10 |
 | `no-privacy` | soon | the page has a form but no link or text mentioning a privacy policy |
