@@ -38,6 +38,17 @@ function checkHostname(host) {
   }
 }
 
+// True when a hostname is a normal public name (not an IP, not an internal suffix).
+// Used to vet redirect targets we reach without going through safeFetch.
+export function isPublicHostname(host) {
+  try {
+    checkHostname(host);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Turns visitor input into { host, url } where url is always the homepage.
 // Throws InputError with a message that's safe to show the visitor.
 export function normaliseInput(raw) {

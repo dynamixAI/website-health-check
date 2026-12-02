@@ -1,6 +1,8 @@
 // Looks up when a domain was registered and when it expires, using RDAP,
 // the public replacement for WHOIS. Only fixed, trusted lookup services are called.
 
+import { isPublicHostname } from './url-guard.js';
+
 // Second-level endings where the registered name is three labels long
 const THREE_LABEL_ENDINGS = new Set([
   'co.uk', 'org.uk', 'me.uk', 'ltd.uk', 'plc.uk', 'net.uk', 'sch.uk', 'ac.uk', 'gov.uk', 'nhs.uk',
@@ -34,7 +36,14 @@ export async function domainInfo(host, { fetchImpl = fetch, timeoutMs = 5000 } =
     // rdap.org sends us on to the registry; only follow one https redirect
     if (res.status >= 300 && res.status < 400) {
       const next = res.headers.get('location') || '';
-      if (!next.startsWith('https://')) return { known: false, domain };
+      // only follow a redirect to a normal public https address, never an internal one
+      let nextHost;
+      try {
+        nextHost = new URL(next).hostname.toLowerCase().replace(/\.$/, '');
+      } catch {
+        return { known: false, domain };
+      }
+      if (!next.startsWith('https://') || !isPublicHostname(nextHost)) return { known: false, domain };
       res = await fetchImpl(next, {
         headers: { accept: 'application/rdap+json, application/json' },
         redirect: 'manual',
