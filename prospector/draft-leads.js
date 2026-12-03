@@ -5,10 +5,12 @@
 // Only drafts the actionable leads (site-error, problems, social-only); the
 // verify-first ones (dead-domain, unreachable) are left for you to check by hand.
 // Skips anyone on the do-not-contact list and anyone already in the contacted log.
+// Each lead's email is checked for deliverability, and flagged in the draft if it may bounce.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { loadKey, listModels, pickModel, draftEmail } from './draft.js';
 import { loadDoNotContact, loadContacted, matches, recordContacted } from './suppress.js';
+import { verifyEmail } from './verify-email.js';
 
 const args = process.argv.slice(2);
 const file = args.filter((a) => !a.startsWith('--'))[0];
@@ -60,6 +62,8 @@ for (let i = 0; i < leads.length; i += 1) {
       email = `(draft failed: ${e.message})`;
     }
   }
+  // check the address can actually receive mail, so you don't send to a bouncer
+  if (l.email) { const v = await verifyEmail(l.email); l.emailOk = v.ok; l.emailReason = v.reason; }
   out.push({ l, email });
   // only log it if a draft was actually written and --log was asked for
   if (alsoLog && !email.startsWith('(draft failed')) recordContacted(l, { town, how: 'drafted' });
@@ -68,7 +72,10 @@ for (let i = 0; i < leads.length; i += 1) {
 }
 
 const block = ({ l, email }) => {
-  const contact = [l.phone && `Phone: ${l.phone}`, l.email && `Email: ${l.email}`].filter(Boolean).join('   ') || 'No contact found yet, look it up';
+  const emailCell = l.email
+    ? `Email: ${l.email}${l.emailOk === false ? `  (likely to bounce: ${l.emailReason}, find another)` : l.emailOk ? '  (deliverable)' : ''}`
+    : '';
+  const contact = [l.phone && `Phone: ${l.phone}`, emailCell].filter(Boolean).join('   ') || 'No contact found yet, look it up';
   const flag = l.verify ? '  **CHECK THEY ARE STILL TRADING FIRST**' : '';
   return `## ${l.name}  (${l.leadType})${flag}\n${l.website || ''}\n${contact}\nWhy: ${l.reason}\n\n${email}`;
 };
