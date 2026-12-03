@@ -4,6 +4,11 @@
   "version": "0.1.0",
   "description": "Runs the DynamixAI website checks on your own computer, so your leads stay on your device.",
   "permissions": ["scripting"],
+  "optional_host_permissions": ["<all_urls>"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Open DynamixAI Prospector"
+  },
   "content_scripts": [
     {
       "matches": ["http://localhost/*", "http://127.0.0.1/*", "https://*.dynamixai.co.uk/*"],

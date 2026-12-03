@@ -1,11 +1,11 @@
 // The extension's background service worker. Mostly a placeholder for now: this is
-// where the website checks will run later (fetching sites, grading them, drafting),
-// off the page and on the user's own machine.
-// On install it also injects the content script into any of our pages that are
-// already open, so they notice the extension without the user having to reload.
+// where the batch checks and drafting will run later, off the page and on the user's
+// own machine. The app page is opened from the toolbar popup, not from here.
 
 const SITE_MATCHES = ['http://localhost/*', 'http://127.0.0.1/*', 'https://*.dynamixai.co.uk/*'];
 
+// on install, inject the content script into any of our pages that are already open,
+// so they notice the extension without the user having to reload
 chrome.runtime.onInstalled.addListener(async () => {
   console.log('DynamixAI Prospector installed');
   let tabs = [];

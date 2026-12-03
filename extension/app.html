@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DynamixAI Prospector</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; color: #1a1a1a; }
+    h1 { font-size: 1.4rem; }
+    h3 { margin: 1.25rem 0 0.25rem; }
+    .muted { color: #666; font-size: 0.9rem; }
+    input { font: inherit; padding: 0.5rem; width: 20rem; max-width: 70%; border: 1px solid #bbb; border-radius: 8px; }
+    button { font: inherit; padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid #333; background: #333; color: #fff; cursor: pointer; }
+    ul { padding-left: 1.1rem; }
+    li { margin: 0.4rem 0; }
+  </style>
+</head>
+<body>
+  <h1>DynamixAI Prospector</h1>
+  <p class="muted">The check runs on your own computer. Nothing is sent to us.</p>
+
+  <!-- shown until the user grants permission to read other sites -->
+  <div id="grant" style="display:none">
+    <p>To check other businesses' websites, the extension needs permission to read websites. This runs on your machine only.</p>
+    <button id="grant-btn">Grant site access</button>
+  </div>
+
+  <!-- the tool itself, shown once access is granted -->
+  <div id="tool" style="display:none">
+    <p><input id="url" type="text" placeholder="example.co.uk"> <button id="check-btn">Check</button></p>
+    <div id="status" class="muted"></div>
+    <div id="results"></div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
