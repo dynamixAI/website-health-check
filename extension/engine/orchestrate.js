@@ -61,18 +61,42 @@ async function extraChecks(host, finalUrl, { knownWww = null }) {
   return Object.assign({}, ...(await Promise.all(tasks)));
 }
 
-// Reads the homepage. For a JavaScript-built page we can't render yet, so we report
-// browser 'unavailable' (the report then leaves out the content-dependent checks).
-function readHomepage(html, now) {
+// Reads the homepage the right way for how it was built. A JavaScript-built page is
+// rendered (if a render function is given) so we read what visitors actually see;
+// without a render we report browser 'unavailable' and leave out content checks.
+async function readHomepage(html, now, render, finalUrl) {
   const raw = extractFacts(html, { now });
   const kind = pageKind(raw);
   if (!needsBrowser(kind, raw)) return { facts: raw, reading: { kind, browser: 'not-needed', raw } };
-  return { facts: raw, reading: { kind, browser: 'unavailable', raw } };
+  if (!render) return { facts: raw, reading: { kind, browser: 'unavailable', raw } };
+  const rendered = await render(finalUrl);
+  if (!rendered) return { facts: raw, reading: { kind, browser: 'unavailable', raw } };
+  const seen = extractFacts(rendered, { now });
+  // still a forwarding page (old-style frames): the render couldn't get past it either
+  if (seen.forwards && (seen.sampleText || '').length < 200) return { facts: raw, reading: { kind, browser: 'unavailable', raw } };
+  // a number in the page's hidden business details still counts as findable
+  seen.phoneInCode = seen.phoneInCode || raw.phoneInCode;
+  return { facts: seen, reading: { kind, browser: 'used', raw } };
+}
+
+// The site turned our reader away. A render sometimes gets through; if it only sees a
+// "you've been blocked" page, we can't read the homepage.
+const BLOCK_PAGE = /forbidden|access denied|attention required|just a moment|verify you are (a )?human|too many requests|you have been blocked|security check/i;
+
+async function readBlocked(finalUrl, render, now) {
+  if (!render) return { facts: null, reading: null };
+  const rendered = await render(finalUrl);
+  if (rendered) {
+    const seen = extractFacts(rendered, { now });
+    const looksBlocked = (seen.sampleText || '').length < 600 && BLOCK_PAGE.test(`${seen.title} ${seen.sampleText}`);
+    if (!looksBlocked) return { facts: seen, reading: { kind: 'page', browser: 'used', raw: seen } };
+  }
+  return { facts: null, reading: null };
 }
 
 // Runs every check for one host and builds the full report.
 // Returns { report, facts, finalUrl } so callers can also use the page facts (e.g. emails).
-export async function runChecks(host, url, { now = () => new Date() } = {}) {
+export async function runChecks(host, url, { now = () => new Date(), render = null } = {}) {
   const apex = registeredDomain(host);
 
   const [dnsResult, domain, email] = await Promise.all([
@@ -122,7 +146,7 @@ export async function runChecks(host, url, { now = () => new Date() } = {}) {
     page = { ok: true, status: res.status, finalUrl: res.finalUrl, timeMs: res.timeMs, blocked };
     if (res.status < 400 || blocked) {
       const [read, more] = await Promise.all([
-        blocked ? Promise.resolve({ facts: null, reading: null }) : Promise.resolve(readHomepage(res.body, now())),
+        blocked ? readBlocked(res.finalUrl, render, now()) : readHomepage(res.body, now(), render, res.finalUrl),
         extraChecks(siteHost, res.finalUrl, { knownWww }),
       ]);
       ({ facts, reading } = read);

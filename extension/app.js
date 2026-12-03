@@ -7,6 +7,7 @@ import { geocode } from './engine/geocode.js';
 import { findBusinesses } from './engine/find-osm.js';
 import { qualify } from './engine/qualify.js';
 import { runChecks } from './engine/orchestrate.js';
+import { renderInTab } from './engine/render-tab.js';
 
 // we ask for access to all sites at runtime, not at install, so the install stays clean
 const ALL = { origins: ['<all_urls>'] };
@@ -119,7 +120,7 @@ async function run() {
   $('status').textContent = 'Checking...';
   try {
     // the full check: domain, email records, www/http/robots, same as the live tool
-    const { report } = await runChecks(host, url);
+    const { report } = await runChecks(host, url, { render: renderInTab });
     render(report);
   } catch (e) {
     $('status').textContent = `Could not check that site (${e.message}).`;
@@ -137,12 +138,18 @@ function group(title, items) {
 
 function render(report) {
   $('status').textContent = `Checked ${report.site}`;
-  const html = [
+  const findings = [
     group('Urgent', report.findings.urgent),
     group('Fix soon', report.findings.soon),
     group('Nice to have', report.findings.nice),
   ].join('') || '<p>No problems found.</p>';
-  $('results').innerHTML = html;
+  // what's working, same as the live tool shows
+  const good = (report.good && report.good.length)
+    ? `<h3>What's working</h3><ul>${report.good.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : '';
+  // any notes (e.g. we couldn't fully read a JavaScript page)
+  const notes = (report.notes && report.notes.length)
+    ? report.notes.map((n) => `<p class="muted">${esc(n)}</p>`).join('') : '';
+  $('results').innerHTML = findings + good + notes;
 }
 
 refreshAccess();
