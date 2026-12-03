@@ -1,7 +1,7 @@
 // Decides whether one business is a lead, and why.
-// Sorts its web presence into: no site, a social/directory page only, a dead domain,
-// a live server with a broken home page, a site with problems, or a clean site (not a lead).
-// Reuses the Website Health Check's own reading code. Runs locally, no browser step.
+// Sorts its web presence into: no site, a social/directory page only, a broken site,
+// a site with problems, or a clean site (not a lead). Reuses the Website Health Check's
+// own reading code so the findings match the live tool. Runs locally, no browser step.
 
 import { extractFacts } from '../src/lib/html-facts.js';
 import { pageKind, needsBrowser } from '../src/lib/page-kind.js';
@@ -118,6 +118,48 @@ async function loadSite(website, fetchImpl) {
   return loadOnce(website, fetchImpl);
 }
 
+// common places a contact email hides when it's not on the home page
+const CONTACT_PATHS = ['/contact', '/contact-us', '/contact.html', '/about', '/about-us'];
+
+// hrefs on the home page whose text or address mentions "contact"
+function contactLinks(html, baseUrl) {
+  const links = new Set();
+  const re = /href=["']([^"']*contact[^"']*)["']/gi;
+  let m;
+  while ((m = re.exec(html)) !== null && links.size < 5) {
+    try {
+      links.add(new URL(m[1], baseUrl).href);
+    } catch {
+      // ignore an href that isn't a valid url
+    }
+  }
+  return [...links];
+}
+
+// Looks for an email on a couple of contact pages when the home page had none.
+// Returns the first address found, or '' if none. Reuses the checker's extractor.
+async function captureEmail(homeHtml, baseUrl, fetchImpl) {
+  let root;
+  try {
+    root = new URL(baseUrl);
+  } catch {
+    return '';
+  }
+  const fromLinks = contactLinks(homeHtml || '', baseUrl);
+  const fromPaths = CONTACT_PATHS.map((p) => `${root.origin}${p}`);
+  const seen = new Set();
+  const urls = [...fromLinks, ...fromPaths]
+    .filter((u) => { if (seen.has(u)) return false; seen.add(u); return true; })
+    .slice(0, 4);
+  for (const u of urls) {
+    const r = await fetchOnce(u, fetchImpl, 10000);
+    if (!r || !r.ok || !r.html) continue;
+    const emails = extractFacts(r.html).emails;
+    if (emails && emails.length) return emails[0];
+  }
+  return '';
+}
+
 // Reads one website the checker's way: returns its findings, or how it failed.
 export async function checkSite(url, { fetchImpl = fetch } = {}) {
   const got = await loadSite(url, fetchImpl);
@@ -144,6 +186,8 @@ export async function checkSite(url, { fetchImpl = fetch } = {}) {
     findings: findings.map((f) => ({ id: f.id, title: f.title })),
     emails: facts.emails,
     holding: findings.some((f) => f.id === 'holding-page'),
+    html: got.html,
+    finalUrl: got.finalUrl,
   };
 }
 
@@ -156,9 +200,9 @@ const SCORE = {
   'no-website': 200,
 };
 
-// Returns a lead { ...business, leadType, reason, score, verify?, findings } or null if
-// the site is clean or unreadable (not a lead). leadType is one of:
-// no-website, social-only, dead-domain, site-error, unreachable, problems.
+// Returns a lead { ...business, leadType, reason, score, findings } or null if the
+// site is clean (not a lead). leadType is one of:
+// no-website, social-only, broken, problems.
 export async function qualify(business, { fetchImpl = fetch } = {}) {
   const base = {
     name: business.name, kind: business.kind, website: business.website,
@@ -193,11 +237,14 @@ export async function qualify(business, { fetchImpl = fetch } = {}) {
       reason: "Site didn't respond, check if it's down for good", score: SCORE.unreachable };
   }
 
-  const email = base.email || site.emails[0] || '';
   // problem sites sit between broken and the social/no-site leads, worst first
   const score = 300 + site.urgent * 80 + site.soon * 15 + site.nice * 2;
   // only a lead if there's something real to fix; trivial nice-to-haves alone don't count
   if (site.urgent === 0 && site.soon === 0) return null;
+
+  let email = base.email || site.emails[0] || '';
+  // nothing on the home page or in the listing: try the contact page before giving up
+  if (!email) email = await captureEmail(site.html, site.finalUrl, fetchImpl);
 
   const reason = site.holding
     ? 'Holding or "coming soon" page'
