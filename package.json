@@ -12,7 +12,8 @@
     "check": "npm run lint && npm test",
     "deploy": "npm run lint && npm test && wrangler deploy",
     "audit": "npm audit --audit-level=high",
-    "survey": "node scripts/survey.js"
+    "survey": "node scripts/survey.js",
+    "build:ext": "node scripts/build-ext.js"
   },
   "engines": {
     "node": ">=20"

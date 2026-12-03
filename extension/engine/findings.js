@@ -1,7 +1,7 @@
 // Turns raw check results into a report written in simple terms,
 // grouped by how urgent each problem is.
 
-import { registeredDomain } from './registered-domain.js';
+import { registeredDomain } from './rdap.js';
 import { pageKind } from './page-kind.js';
 
 const DAY = 24 * 60 * 60 * 1000;
