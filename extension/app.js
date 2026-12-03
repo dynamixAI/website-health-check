@@ -1,10 +1,14 @@
-// The prospector's app page. Proving step: take one URL, fetch it on the user's
-// machine, run the copied checker engine, and show the findings. This is the same
-// engine as the live Website Health Check, running here in the browser.
+// The prospector's app page. Runs entirely on the user's machine:
+//   - find leads in an area (OpenStreetMap -> check each site -> rank the worst first)
+//   - or check one site on its own
+// Uses the same checker engine as the live Website Health Check.
 
 import { extractFacts } from './engine/html-facts.js';
 import { pageKind, needsBrowser } from './engine/page-kind.js';
 import { buildReport } from './engine/findings.js';
+import { geocode } from './engine/geocode.js';
+import { findBusinesses } from './engine/find-osm.js';
+import { qualify } from './engine/qualify.js';
 
 // we ask for access to all sites at runtime, not at install, so the install stays clean
 const ALL = { origins: ['<all_urls>'] };
@@ -32,6 +36,78 @@ function tidyUrl(raw) {
   if (!s) return '';
   return /^https?:\/\//i.test(s) ? s : `https://${s}`;
 }
+
+// run up to `size` jobs at once over a list, keeping results in order
+async function pool(items, worker, size = 6) {
+  const out = [];
+  let i = 0;
+  async function next() {
+    while (i < items.length) {
+      const idx = i;
+      i += 1;
+      out[idx] = await worker(items[idx], idx);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, next));
+  return out;
+}
+
+// --- find leads in an area ---------------------------------------------------
+
+$('find-btn').addEventListener('click', findLeads);
+$('area').addEventListener('keydown', (e) => { if (e.key === 'Enter') findLeads(); });
+
+async function findLeads() {
+  const area = $('area').value.trim();
+  if (!area) return;
+  const limit = Math.max(1, Number($('limit').value) || 40);
+  $('leads').innerHTML = '';
+  $('find-status').textContent = `Finding ${area}…`;
+
+  const geo = await geocode(area, { country: 'gb' });
+  if (!geo) { $('find-status').textContent = `Couldn't find "${area}".`; return; }
+
+  $('find-status').textContent = 'Looking up businesses…';
+  const businesses = await findBusinesses(geo.bbox);
+  if (!businesses) { $('find-status').textContent = 'OpenStreetMap didn\'t answer, try again in a moment.'; return; }
+  if (businesses.length === 0) { $('find-status').textContent = 'No businesses found there.'; return; }
+
+  const batch = businesses.slice(0, limit);
+  let done = 0;
+  $('find-status').textContent = `Checking ${batch.length} businesses…`;
+  const results = await pool(batch, async (b) => {
+    let lead = null;
+    try { lead = await qualify(b); } catch { lead = null; }
+    done += 1;
+    $('find-status').textContent = `Checked ${done}/${batch.length}…`;
+    return lead;
+  }, 6);
+
+  const leads = results.filter(Boolean).sort((a, b) => b.score - a.score);
+  renderLeads(leads, batch.length);
+}
+
+function renderLeads(leads, checked) {
+  $('find-status').textContent = `Checked ${checked}, found ${leads.length} lead${leads.length === 1 ? '' : 's'}`;
+  if (!leads.length) { $('leads').innerHTML = '<p>No leads — the sites all looked fine.</p>'; return; }
+  const rows = leads.map((l) => {
+    const site = l.website ? `<a href="${esc(l.website)}" target="_blank" rel="noopener">link</a>` : '';
+    const flag = l.verify ? ' ⚠' : '';
+    return `<tr>
+      <td>${esc(l.name)}</td>
+      <td>${esc(l.leadType)}${flag}</td>
+      <td>${esc(l.reason)}</td>
+      <td>${site}</td>
+      <td>${esc(l.email || l.phone || '')}</td>
+    </tr>`;
+  }).join('');
+  $('leads').innerHTML = `<table><thead><tr>
+    <th>Business</th><th>Type</th><th>Why</th><th>Site</th><th>Contact</th>
+  </tr></thead><tbody>${rows}</tbody></table>
+  <p class="muted">⚠ means check the business is still trading before contacting.</p>`;
+}
+
+// --- check one site ----------------------------------------------------------
 
 $('check-btn').addEventListener('click', run);
 $('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
