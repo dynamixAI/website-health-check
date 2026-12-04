@@ -9,6 +9,7 @@ import { findBusinesses } from './engine/find-osm.js';
 import { qualify } from './engine/qualify.js';
 import { runChecks } from './engine/orchestrate.js';
 import { renderInTab } from './engine/render-tab.js';
+import { saveDraft } from './engine/store.js';
 
 // we ask for access to all sites at runtime, not at install, so the install stays clean
 const ALL = { origins: ['<all_urls>'] };
@@ -227,6 +228,7 @@ async function draftLead(idx, btn) {
   try {
     const email = await requestDraft(lead);
     showDraftInto($('draft-out'), email, lead.name);
+    saveDraft(lead, email).catch(() => {});   // groundwork: keep the draft in the local outbox
   } catch (err) {
     $('draft-out').textContent = `Couldn't draft that one (${err.message}).`;
   } finally {
@@ -307,6 +309,7 @@ async function draftInModal(idx) {
   try {
     const email = await requestDraft(lead);
     showDraftInto(body, email);
+    saveDraft(lead, email).catch(() => {});   // groundwork: keep the draft in the local outbox
   } catch (err) {
     body.innerHTML = `<p class="muted">Couldn't draft that one (${esc(err.message)}).</p>`;
   }
