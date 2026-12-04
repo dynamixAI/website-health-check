@@ -9,13 +9,31 @@
     h3 { margin: 1.5rem 0 0.25rem; }
     .muted { color: #666; font-size: 0.9rem; }
     input { font: inherit; padding: 0.5rem; border: 1px solid #bbb; border-radius: 8px; }
-    input#area, input#url { width: 18rem; max-width: 60%; }
+    input#area, input#trade { width: 13rem; max-width: 45%; }
+    input#url { width: 18rem; max-width: 60%; }
+    input#f-text { width: 16rem; max-width: 50%; }
+    select { font: inherit; padding: 0.45rem; border: 1px solid #bbb; border-radius: 8px; }
+    #filters { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin: 0.5rem 0; }
     button { font: inherit; padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid #333; background: #333; color: #fff; cursor: pointer; }
+    button.ghost { background: #fff; color: #333; }
     ul { padding-left: 1.1rem; }
     li { margin: 0.4rem 0; }
     table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; font-size: 0.9rem; }
     th, td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid #eee; vertical-align: top; }
     th { color: #555; font-weight: 500; }
+    td button { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+    textarea { font: inherit; padding: 0.5rem; width: 100%; border: 1px solid #bbb; border-radius: 8px; box-sizing: border-box; }
+    tbody tr { cursor: pointer; }
+    tbody tr:hover { background: #f6f6f6; }
+    .bar { height: 6px; background: #eee; border-radius: 3px; overflow: hidden; margin: 0.5rem 0; display: none; }
+    .bar.show { display: block; }
+    .bar-fill { height: 100%; background: #333; width: 0%; transition: width 0.2s; }
+    .bar.indeterminate .bar-fill { width: 40%; animation: slide 1.1s ease-in-out infinite; }
+    @keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 10; display: none; align-items: flex-start; justify-content: center; padding: 2rem 1rem; overflow: auto; }
+    .overlay.show { display: flex; }
+    .sheet { background: #fff; border-radius: 12px; padding: 1.25rem 1.5rem; max-width: 640px; width: 100%; }
+    .sheet .row { display: flex; gap: 0.5rem; margin-top: 1rem; }
   </style>
 </head>
 <body>
@@ -32,17 +50,37 @@
   <div id="tool" style="display:none">
     <h3>Find leads in an area</h3>
     <p>
-      <input id="area" type="text" placeholder="e.g. Wigan">
+      <input id="area" type="text" placeholder="area, e.g. Wigan">
+      <input id="trade" type="text" placeholder="trade (optional), e.g. plumber">
       <input id="limit" type="number" value="40" min="1" style="width:5rem">
       <button id="find-btn">Find leads</button>
     </p>
     <div id="find-status" class="muted"></div>
+    <div id="find-bar" class="bar"><div id="find-fill" class="bar-fill"></div></div>
+    <div id="filters" style="display:none">
+      <input id="f-text" type="text" placeholder="filter by name, site or email">
+      <select id="f-type"></select>
+      <label style="font-size:0.9rem;"><input type="checkbox" id="f-urgent"> only urgent</label>
+    </div>
     <div id="leads"></div>
+    <div id="draft-out"></div>
 
     <h3>Check one site</h3>
     <p><input id="url" type="text" placeholder="example.co.uk"> <button id="check-btn">Check</button></p>
     <div id="status" class="muted"></div>
     <div id="results"></div>
+  </div>
+
+  <!-- the full-report popup, filled in when a lead row is clicked -->
+  <div id="report-modal" class="overlay">
+    <div class="sheet">
+      <div id="report-head"></div>
+      <div id="report-body"></div>
+      <div class="row">
+        <button id="report-draft">Draft email</button>
+        <button id="report-close" class="ghost">Close</button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="app.js"></script>

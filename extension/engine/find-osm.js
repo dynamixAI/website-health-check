@@ -4,11 +4,24 @@
 // Country-agnostic: it takes a bounding box, so it works anywhere, not just the UK.
 // Browser build: no user-agent header (browsers set their own and forbid changing it).
 
-// the main Overpass server, with a public mirror as a fallback
+// public Overpass servers; any one can be busy, so we shuffle and fall through them
 const SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.osm.jp/api/interpreter',
 ];
+
+// a shuffled copy, so load spreads across mirrors instead of always hitting the first
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 // tags where almost every record is a real business
 const CORE_TAGS = ['shop', 'craft', 'office', 'healthcare'];
@@ -28,9 +41,17 @@ const QUERY_TAGS = [...CORE_TAGS, 'amenity', 'tourism'];
 // bbox is [south, west, north, east]. needWebsite keeps only businesses that
 // already list a website (for checking sites); leave it off to also get the
 // businesses with none (those are "build them a site" leads).
-export function buildQuery(bbox, { needWebsite = false } = {}) {
+export function buildQuery(bbox, { needWebsite = false, trade = '' } = {}) {
   const area = bbox.join(',');
   const web = needWebsite ? '["website"]' : '';
+  // a trade filter: keep letters, numbers and spaces so it's safe in the regex
+  const t = String(trade || '').toLowerCase().replace(/[^a-z0-9 ]+/g, '').trim();
+  if (t) {
+    // match the trade in a tag's value (shop=plumber, craft=plumber...) or in the name
+    const tagLines = QUERY_TAGS.map((tag) => `  nwr["${tag}"~"${t}",i]["name"]${web}(${area});`).join('\n');
+    const nameLine = `  nwr["name"~"${t}",i]${web}(${area});`;
+    return `[out:json][timeout:60];\n(\n${tagLines}\n${nameLine}\n);\nout tags center 2000;`;
+  }
   const lines = QUERY_TAGS.map((tag) => `  nwr["${tag}"]["name"]${web}(${area});`).join('\n');
   return `[out:json][timeout:60];\n(\n${lines}\n);\nout tags center 3000;`;
 }
@@ -77,7 +98,7 @@ export function toBusiness(el) {
 const BUSY = /rate_limited|timed out|runtime error/i;
 
 async function tryOnce(query, fetchImpl) {
-  for (const url of SERVERS) {
+  for (const url of shuffled(SERVERS)) {
     try {
       const res = await fetchImpl(url, {
         method: 'POST',
@@ -98,16 +119,19 @@ async function tryOnce(query, fetchImpl) {
 }
 
 async function run(query, fetchImpl) {
-  const first = await tryOnce(query, fetchImpl);
-  if (first) return first;
-  // both servers were busy; give it a moment and try once more
-  await new Promise((r) => setTimeout(r, 4000));
-  return tryOnce(query, fetchImpl);
+  // a few rounds through the mirrors, waiting a little longer each time they're all busy
+  const waits = [0, 3000, 6000];
+  for (const wait of waits) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    const got = await tryOnce(query, fetchImpl);
+    if (got) return got;
+  }
+  return null;
 }
 
 // Returns a de-duplicated list of businesses in the box, or null if OSM didn't answer.
-export async function findBusinesses(bbox, { needWebsite = false, fetchImpl = fetch } = {}) {
-  const elements = await run(buildQuery(bbox, { needWebsite }), fetchImpl);
+export async function findBusinesses(bbox, { needWebsite = false, trade = '', fetchImpl = fetch } = {}) {
+  const elements = await run(buildQuery(bbox, { needWebsite, trade }), fetchImpl);
   if (!elements) return null;
   const seen = new Set();
   const out = [];

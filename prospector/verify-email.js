@@ -31,7 +31,7 @@ export async function domainAcceptsMail(domain) {
       const a = await dns.resolve(d);
       ok = Array.isArray(a) && a.length > 0;
     } catch {
-      ok = false;
+      // no MX and no A record: the domain can't receive mail
     }
   }
   mxCache.set(d, ok);

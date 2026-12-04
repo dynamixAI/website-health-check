@@ -33,6 +33,14 @@ namespace_id = "2102"
   limit = 10
   period = 60
 
+# 6 AI drafts per visitor per minute: these spend the owner's AI keys, so cap them
+[[ratelimits]]
+name = "DRAFT_LIMITER"
+namespace_id = "2103"
+  [ratelimits.simple]
+  limit = 6
+  period = 60
+
 # Cloudflare's browser, used only to read homepages built by JavaScript
 # (see docs/checks.md). Free plan: 10 browser minutes a day.
 [browser]

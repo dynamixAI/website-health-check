@@ -17,6 +17,11 @@ export default [
     languageOptions: { ecmaVersion: 2024, sourceType: 'script', globals: { ...globals.browser } },
   },
   {
+    // the extension runs in the browser with the web-extension APIs (chrome.*)
+    files: ['extension/**/*.js'],
+    languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.browser, ...globals.webextensions } },
+  },
+  {
     rules: {
       'no-unused-vars': ['error', { args: 'after-used', caughtErrors: 'none' }],
       eqeqeq: ['error', 'always'],

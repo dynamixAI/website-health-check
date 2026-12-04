@@ -2,6 +2,7 @@
 // Only /api/* reaches this code (see run_worker_first in wrangler.toml).
 
 import { handleCheck } from './api/check.js';
+import { handleDraft } from './api/draft.js';
 import { json, problem } from './lib/http.js';
 
 export default {
@@ -9,6 +10,8 @@ export default {
     const { pathname } = new URL(request.url);
 
     if (pathname === '/api/check') return handleCheck(request, env);
+
+    if (pathname === '/api/draft') return handleDraft(request, env);
 
     if (pathname === '/api/config') {
       if (request.method !== 'GET') return problem(405, 'Use GET.', { allow: 'GET' });

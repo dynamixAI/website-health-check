@@ -3,7 +3,7 @@
   "name": "DynamixAI Prospector",
   "version": "0.1.0",
   "description": "Runs the DynamixAI website checks on your own computer, so your leads stay on your device.",
-  "permissions": ["scripting"],
+  "permissions": ["scripting", "storage"],
   "optional_host_permissions": ["<all_urls>"],
   "action": {
     "default_popup": "popup.html",

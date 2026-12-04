@@ -12,7 +12,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   try {
     tabs = await chrome.tabs.query({ url: SITE_MATCHES });
   } catch {
-    tabs = [];
+    // no open tabs to notice us, or we can't query them; nothing to do
   }
   for (const tab of tabs) {
     try {
