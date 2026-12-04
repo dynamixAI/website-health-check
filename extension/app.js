@@ -337,27 +337,33 @@ async function run() {
   }
 }
 
-// one group of findings as a titled list, or nothing if the group is empty
-function group(title, items) {
+// one finding as a card, with its source and fix if present
+function findingCard(f) {
+  const from = f.from ? `<span class="from">${esc(f.from)}</span>` : '';
+  const fix = f.fix ? `<p class="fix"><b>How to fix</b>${esc(f.fix)}</p>` : '';
+  return `<article class="finding"><h3>${esc(f.title)}</h3>${from}<p>${esc(f.detail)}</p>${fix}</article>`;
+}
+
+// a group of findings (urgent/soon/nice) as a titled section, or '' if empty
+function groupSection(cls, title, items) {
   if (!items.length) return '';
-  const lis = items
-    .map((f) => `<li><strong>${esc(f.title)}</strong><br><span class="muted">${esc(f.detail)}</span></li>`)
-    .join('');
-  return `<h3>${esc(title)}</h3><ul>${lis}</ul>`;
+  return `<section class="group ${cls}"><div class="label">${esc(title)}</div><div class="findings">${items.map(findingCard).join('')}</div></section>`;
 }
 
 // the full report as HTML: findings, what's working, and any notes
 function reportHtml(report) {
-  const findings = [
-    group('Urgent', report.findings.urgent),
-    group('Fix soon', report.findings.soon),
-    group('Nice to have', report.findings.nice),
-  ].join('') || '<p>No problems found.</p>';
+  const groups = [
+    groupSection('urgent', 'Urgent', report.findings.urgent),
+    groupSection('soon', 'Fix soon', report.findings.soon),
+    groupSection('nice', 'Nice to have', report.findings.nice),
+  ].join('');
   const good = (report.good && report.good.length)
-    ? `<h3>What's working</h3><ul>${report.good.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : '';
+    ? `<section class="group good"><div class="label">What's working</div><ul class="good-list">${report.good.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></section>`
+    : '';
   const notes = (report.notes && report.notes.length)
-    ? report.notes.map((n) => `<p class="muted">${esc(n)}</p>`).join('') : '';
-  return findings + good + notes;
+    ? `<section class="group note"><div class="label">Note</div>${report.notes.map((n) => `<p class="note-text">${esc(n)}</p>`).join('')}</section>`
+    : '';
+  return (groups + good + notes) || '<p class="muted">No problems found.</p>';
 }
 
 refreshAccess();
