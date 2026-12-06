@@ -3,9 +3,57 @@
 <head>
   <meta charset="utf-8">
   <title>DynamixAI Prospector</title>
+  <style>
+    /* bundled font so the popup matches the app with no network */
+    @font-face { font-family: Inter; font-weight: 400; font-display: swap;
+      src: url("assets/fonts/inter-400.woff2") format("woff2"); }
+    @font-face { font-family: Inter; font-weight: 500; font-display: swap;
+      src: url("assets/fonts/inter-500.woff2") format("woff2"); }
+    @font-face { font-family: Inter; font-weight: 600; font-display: swap;
+      src: url("assets/fonts/inter-600.woff2") format("woff2"); }
+
+    :root {
+      --black: #04050D; --panel: #0A0D1C; --line: #1E2645;
+      --ink: #F2F4FF; --soft: #B4BCD9; --mute: #7D86A8;
+      --blue: #3354FF; --blue-hi: #5B78FF;
+    }
+    * { box-sizing: border-box; }
+    body { width: 250px; margin: 0; padding: 16px;
+      background: var(--black); color: var(--ink);
+      font-family: Inter, system-ui, sans-serif; }
+
+    /* brand row: the ring mark + name */
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 34px; height: 34px; display: block; }
+    .brand .name { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+    .brand .sub { font-size: 11px; color: var(--mute); margin-top: 1px; }
+
+    .tagline { font-size: 12px; color: var(--soft); line-height: 1.45; margin: 12px 0 14px; }
+
+    /* open button: brand blue pill */
+    #open { width: 100%; padding: 10px 14px; font: 500 14px/1 Inter, sans-serif;
+      border: none; border-radius: 999px; background: var(--blue); color: #fff;
+      cursor: pointer; transition: background .15s; }
+    #open:hover { background: var(--blue-hi); }
+
+    .foot { margin-top: 12px; font-size: 10.5px; color: var(--mute); text-align: center; }
+  </style>
 </head>
-<body style="width:220px;margin:0;font-family:system-ui;padding:12px">
-  <button id="open" style="width:100%;padding:8px;font:inherit;border-radius:8px;border:1px solid #333;background:#333;color:#fff;cursor:pointer">Open prospector</button>
+<body>
+  <div class="brand">
+    <img src="assets/icon/favicon.svg" alt="">
+    <div>
+      <div class="name">DynamixAI Prospector</div>
+      <div class="sub">Local lead finder</div>
+    </div>
+  </div>
+
+  <p class="tagline">Find local businesses, check their sites, and rank the worst as leads - all on your own computer.</p>
+
+  <button id="open">Open prospector</button>
+
+  <div class="foot">Nothing leaves your device.</div>
+
   <script src="popup.js"></script>
 </body>
 </html>

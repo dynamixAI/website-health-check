@@ -39,6 +39,9 @@ const DRAFT_URL = 'https://check.dynamixai.co.uk/api/draft';
 let currentLeads = [];
 let checkedCount = 0;
 let lastArea = '';
+// paging for the leads table: how many rows per page, and which page we're on
+let pageSize = 25;   // 0 means "all"
+let currentPage = 1;
 // which lead the open report popup is showing
 let reportLeadIdx = -1;
 
@@ -64,22 +67,41 @@ async function pool(items, worker, size = 6) {
   return out;
 }
 
-// --- the find progress bar ---------------------------------------------------
+// --- the loading overlay -----------------------------------------------------
+// a dim scrim over the page, with the glossy ring (loader-ring.js) and a worker.
+// the ring spins while we wait, then lights up as the percentage climbs.
 
-// an animated "working" bar for the stages where we can't know how long they'll take
-function barIndeterminate() {
-  $('find-bar').classList.add('show', 'indeterminate');
-  $('find-fill').style.width = '';
+let ringMounted = false;
+
+// mount the ring into its canvas the first time we need it
+function ensureRing() {
+  if (ringMounted) return;
+  ringMounted = true;
+  if (window.LoaderRing) window.LoaderRing.mount($('load-canvas'));
 }
-// a real filling bar for the checking stage, where we know done-out-of-total
+function showOverlay() {
+  ensureRing();
+  $('load-overlay').classList.add('show');
+}
+// the status line inside the overlay (which stage we're on)
+function loadStage(text) { $('load-stage').textContent = text; }
+
+// while we wait on a stage we can't measure: ring whole, pick tapping, no number
+function barIndeterminate() {
+  showOverlay();
+  $('load-pct').textContent = '';
+  if (window.LoaderRing) window.LoaderRing.spin();
+}
+// chip the ring away as the percentage climbs, for the checking stage
 function barProgress(frac) {
-  $('find-bar').classList.add('show');
-  $('find-bar').classList.remove('indeterminate');
-  $('find-fill').style.width = `${Math.max(2, Math.round(frac * 100))}%`;
+  const f = Math.max(0, Math.min(1, frac));
+  showOverlay();
+  $('load-pct').textContent = `${Math.round(f * 100)}%`;
+  if (window.LoaderRing) window.LoaderRing.setProgress(f);
 }
 function barHide() {
-  $('find-bar').classList.remove('show', 'indeterminate');
-  $('find-fill').style.width = '0%';
+  $('load-overlay').classList.remove('show');
+  if (window.LoaderRing) window.LoaderRing.stop();
 }
 
 // --- find leads in an area ---------------------------------------------------
@@ -94,26 +116,27 @@ async function findLeads() {
   const trade = $('trade').value.trim();
   const limit = Math.max(1, Number($('limit').value) || 40);
   $('leads').innerHTML = '';
-  $('find-status').textContent = `Finding ${area}...`;
+  $('find-status').textContent = '';
   barIndeterminate();
+  loadStage(`Finding ${area}...`);
 
   const geo = await geocode(area, { country: 'gb' });
   if (!geo) { $('find-status').textContent = `Couldn't find "${area}".`; barHide(); return; }
 
-  $('find-status').textContent = trade ? `Looking up ${trade}s...` : 'Looking up businesses...';
+  loadStage(trade ? `Looking up ${trade}s...` : 'Looking up businesses...');
   const businesses = await findBusinesses(geo.bbox, { trade });
   if (!businesses) { $('find-status').textContent = 'OpenStreetMap didn\'t answer, try again in a moment.'; barHide(); return; }
   if (businesses.length === 0) { $('find-status').textContent = 'No businesses found there.'; barHide(); return; }
 
   const batch = businesses.slice(0, limit);
   let done = 0;
-  $('find-status').textContent = `Checking ${batch.length} businesses...`;
+  loadStage(`Checking ${batch.length} businesses...`);
   barProgress(0);
   const results = await pool(batch, async (b) => {
     let lead = null;
     try { lead = await qualify(b); } catch { /* a business that errored out isn't a lead */ }
     done += 1;
-    $('find-status').textContent = `Checked ${done}/${batch.length}...`;
+    loadStage(`Checked ${done}/${batch.length}...`);
     barProgress(done / batch.length);
     return lead;
   }, 6);
@@ -126,9 +149,11 @@ async function findLeads() {
 function renderLeads(leads, checked) {
   currentLeads = leads;
   checkedCount = checked;
+  currentPage = 1;
   $('draft-out').innerHTML = '';
   if (!leads.length) {
     $('filters').style.display = 'none';
+    $('pager').style.display = 'none';
     $('find-status').textContent = `Checked ${checked}, found 0 leads`;
     $('leads').innerHTML = '<p>No leads - the sites all looked fine.</p>';
     return;
@@ -173,24 +198,97 @@ function matchesFilter(l) {
   return true;
 }
 
-// redraw the table for whatever matches the filters, keeping original indices
+// redraw the table for the current filters and page, keeping original indices
 function applyFilters() {
-  const rows = currentLeads.map((l, i) => (matchesFilter(l) ? rowHtml(l, i) : '')).join('');
-  const shown = currentLeads.filter(matchesFilter).length;
-  $('find-status').textContent = `Checked ${checkedCount}, found ${currentLeads.length} lead${currentLeads.length === 1 ? '' : 's'} (showing ${shown})`;
+  // everything matching the filters, with each lead's original index kept
+  const matched = [];
+  currentLeads.forEach((l, i) => { if (matchesFilter(l)) matched.push([l, i]); });
+  const total = matched.length;
+
+  // work out the slice for the current page (pageSize 0 means show all)
+  const perPage = pageSize === 0 ? Math.max(1, total) : pageSize;
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  if (currentPage > pages) currentPage = pages;
+  if (currentPage < 1) currentPage = 1;
+  const from = (currentPage - 1) * perPage;
+  const slice = matched.slice(from, from + perPage);
+
+  const rows = slice.map(([l, i]) => rowHtml(l, i)).join('');
+  const n = currentLeads.length;
+  const note = total !== n ? ` (${total} match filter)` : '';
+  $('find-status').textContent = `Checked ${checkedCount}, found ${n} lead${n === 1 ? '' : 's'}${note}`;
+
   $('leads').innerHTML = rows
-    ? `<table><thead><tr>
+    ? `<div class="leads-scroll"><table><thead><tr>
         <th>Business</th><th>Type</th><th>Why</th><th>Site</th><th>Contact</th><th></th>
-      </tr></thead><tbody>${rows}</tbody></table>
+      </tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted">Click a row for the full report. ! means check the business is still trading before contacting.</p>`
     : '<p class="muted">No leads match that filter.</p>';
+
+  renderPager(total, pages, from, slice.length);
 }
 
-// filter controls update the table live
+// the Prev / page x of y / Next bar under the table
+function renderPager(total, pages, from, count) {
+  const pager = $('pager');
+  if (!total || pages <= 1) { pager.style.display = 'none'; return; }
+  pager.style.display = 'flex';
+  $('page-info').textContent = `${from + 1}-${from + count} of ${total}  -  page ${currentPage}/${pages}`;
+  $('prev-page').disabled = currentPage <= 1;
+  $('next-page').disabled = currentPage >= pages;
+}
+
+// turn the leads matching the current filter into a CSV and download it
+// (exports the whole filtered set, not just the page on screen)
+function exportCsv() {
+  const rows = currentLeads.filter(matchesFilter);
+  if (!rows.length) return;
+  const cols = ['Business', 'Category', 'Lead type', 'Urgent', 'Score', 'Reason',
+    'Website', 'Phone', 'Email', 'Address', 'Check first'];
+  // quote a value only when it contains a comma, quote or newline
+  const cell = (v) => {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [cols.join(',')];
+  rows.forEach((l) => {
+    lines.push([
+      l.name, l.kind || '', l.leadType, isUrgent(l) ? 'Yes' : 'No',
+      (l.score === undefined || l.score === null) ? '' : l.score, l.reason || '', l.website || '',
+      l.phone || '', l.email || '', l.address || '', l.verify ? 'Yes' : 'No',
+    ].map(cell).join(','));
+  });
+  // BOM so Excel reads the UTF-8 correctly
+  const blob = new Blob([String.fromCharCode(0xFEFF) + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const area = (lastArea || 'leads').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  a.href = url;
+  a.download = `dynamixai-leads-${area}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+$('export-csv').addEventListener('click', exportCsv);
+
+// changing any filter jumps back to the first page
+function onFilterChange() { currentPage = 1; applyFilters(); }
 ['f-text', 'f-type', 'f-urgent'].forEach((id) => {
-  $(id).addEventListener('input', applyFilters);
-  $(id).addEventListener('change', applyFilters);
+  $(id).addEventListener('input', onFilterChange);
+  $(id).addEventListener('change', onFilterChange);
 });
+
+// how many rows to show per page
+$('f-page-size').addEventListener('change', () => {
+  pageSize = $('f-page-size').value === 'all' ? 0 : Number($('f-page-size').value);
+  currentPage = 1;
+  applyFilters();
+});
+
+// page controls
+$('prev-page').addEventListener('click', () => { currentPage -= 1; applyFilters(); });
+$('next-page').addEventListener('click', () => { currentPage += 1; applyFilters(); });
 
 // one delegated listener: Draft button drafts; a link opens the site; the rest of a
 // row opens that lead's full report
