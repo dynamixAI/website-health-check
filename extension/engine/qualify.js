@@ -71,7 +71,7 @@ const DNS_DEAD = /ENOTFOUND|EAI_AGAIN|ENODATA|NXDOMAIN/;
 
 // Tries a site's home page over https, its www/non-www twin, then http, and works out
 // what happened. Returns one of:
-//   { kind: 'loaded', html, finalUrl }   the home page loaded
+//   { kind: 'loaded', html, finalUrl, secure }   the home page loaded (secure = reached over https)
 //   { kind: 'site-error', status }       the server answered with an error (live, broken page)
 //   { kind: 'dead-domain' }              nothing resolves (likely closed or lapsed)
 //   { kind: 'unreachable' }              refused, timed out or a TLS fault, no reply
@@ -85,7 +85,7 @@ async function loadOnce(website, fetchImpl) {
   }
   const bare = hostname.replace(/^www\./, '');
   const twin = hostname.startsWith('www.') ? bare : `www.${bare}`;
-  // always check the home page (root), never OSM's arbitrary deep link
+  // try https first (both www and not), then fall back to plain http
   const urls = [`https://${hostname}/`, `https://${twin}/`, `http://${hostname}/`];
 
   let status = 0;
@@ -99,7 +99,11 @@ async function loadOnce(website, fetchImpl) {
       continue;
     }
     if (r.status === 403 || r.status === 429) { blocked = true; continue; }
-    if (r.ok && r.html) return { kind: 'loaded', html: r.html, finalUrl: r.finalUrl };
+    // secure only if we both requested https and weren't redirected down to http
+    if (r.ok && r.html) {
+      const secure = u.startsWith('https://') && /^https:\/\//i.test(r.finalUrl || u);
+      return { kind: 'loaded', html: r.html, finalUrl: r.finalUrl, secure };
+    }
     if (r.status) status = status || r.status; // a 4xx/5xx: the server is alive but erroring
   }
   if (status) return { kind: 'site-error', status };
@@ -184,6 +188,7 @@ export async function checkSite(url, { fetchImpl = fetch } = {}) {
     findings: findings.map((f) => ({ id: f.id, title: f.title })),
     emails: facts.emails,
     holding: findings.some((f) => f.id === 'holding-page'),
+    insecure: got.secure === false,   // loaded only over plain http: browsers show "Not secure"
     html: got.html,
     finalUrl: got.finalUrl,
   };
@@ -235,21 +240,27 @@ export async function qualify(business, { fetchImpl = fetch } = {}) {
       reason: "Site didn't respond, check if it's down for good", score: SCORE.unreachable };
   }
 
+  // a site served only over http ("Not secure") is a real, pitchable problem, so
+  // count it like an urgent issue when ranking and when deciding it's a lead
+  const urg = site.urgent + (site.insecure ? 1 : 0);
   // problem sites sit between broken and the social/no-site leads, worst first
-  const score = 300 + site.urgent * 80 + site.soon * 15 + site.nice * 2;
+  const score = 300 + urg * 80 + site.soon * 15 + site.nice * 2;
   // only a lead if there's something real to fix; trivial nice-to-haves alone don't count
-  if (site.urgent === 0 && site.soon === 0) return null;
+  if (urg === 0 && site.soon === 0) return null;
 
   let email = base.email || site.emails[0] || '';
   // nothing on the home page or in the listing: try the contact page before giving up
   if (!email) email = await captureEmail(site.html, site.finalUrl, fetchImpl);
 
-  const reason = site.holding
-    ? 'Holding or "coming soon" page'
-    : `${site.urgent} urgent, ${site.soon} to fix soon`;
+  // a short reason that leads with the security problem when there is one
+  const bits = [];
+  if (site.insecure) bits.push('no HTTPS (Not secure)');
+  if (site.urgent) bits.push(`${site.urgent} urgent`);
+  if (site.soon) bits.push(`${site.soon} to fix soon`);
+  const reason = site.holding ? 'Holding or "coming soon" page' : bits.join(', ');
   return {
     ...base, email, leadType: 'problems', reason,
-    score, urgent: site.urgent, soon: site.soon,
+    score, urgent: urg, soon: site.soon,
     findings: site.findings,
   };
 }

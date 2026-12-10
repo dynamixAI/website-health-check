@@ -154,7 +154,7 @@ export function buildReport({ host, dns, domain, page, httpPage, facts, email, e
   if (loaded && page.finalUrl) {
     const finalHost = new URL(page.finalUrl).hostname;
     if (registeredDomain(finalHost) !== registeredDomain(host)) {
-      urgent.push(item('sends-elsewhere', 'Your web address sends visitors to a different website',
+      nice.push(item('sends-elsewhere', 'Your web address sends visitors to a different website',
         `People who visit ${host} end up on ${finalHost}.`,
         'If that isn\'t your site, fix where your domain points, and check the link on your Facebook and Google profiles.'));
     }

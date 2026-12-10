@@ -1,11 +1,10 @@
 // The prospector's app page. Runs entirely on the user's machine:
-//   - find leads in an area (OpenStreetMap -> check each site -> rank the worst first)
+//   - find leads in an area (Google Places -> check each site -> rank the worst first)
 //   - click a lead to see its full report, and draft from there
 //   - or check one site on its own
 // Uses the same checker engine as the live Website Health Check.
 
-import { geocode } from './engine/geocode.js';
-import { findBusinesses } from './engine/find-osm.js';
+import { findBusinessesPlaces } from './engine/places.js';
 import { qualify } from './engine/qualify.js';
 import { runChecks } from './engine/orchestrate.js';
 import { renderInTab } from './engine/render-tab.js';
@@ -44,6 +43,54 @@ let pageSize = 25;   // 0 means "all"
 let currentPage = 1;
 // which lead the open report popup is showing
 let reportLeadIdx = -1;
+// set when a search had to stop to ask for the key, so saving the key resumes it
+let pendingFind = false;
+
+// --- the Google Places API key -----------------------------------------------
+// Kept in this page's own localStorage, so it stays on this computer. It is lightly
+// obfuscated (reversible, NOT encryption) so it isn't readable plain text in storage;
+// the real protection is the key's own limits in Google Cloud.
+const KEY_STORE = 'dynamixai-places-key';
+const OBF = 'dynamixai-prospector';   // fixed pad, not a secret - just hides the plain text
+
+// xor each character against the pad, then base64; reverse of decodeKey
+function encodeKey(s) {
+  let x = '';
+  for (let i = 0; i < s.length; i += 1) x += String.fromCharCode(s.charCodeAt(i) ^ OBF.charCodeAt(i % OBF.length));
+  try { return btoa(x); } catch { return ''; }
+}
+function decodeKey(b) {
+  let x;
+  try { x = atob(b); } catch { return ''; }
+  let s = '';
+  for (let i = 0; i < x.length; i += 1) s += String.fromCharCode(x.charCodeAt(i) ^ OBF.charCodeAt(i % OBF.length));
+  return s;
+}
+function getPlacesKey() {
+  try { return decodeKey(localStorage.getItem(KEY_STORE) || '').trim(); } catch { return ''; }
+}
+function setPlacesKey(v) {
+  try { localStorage.setItem(KEY_STORE, encodeKey((v || '').trim())); } catch { /* storage off */ }
+}
+
+// the key popup: shown on the first search, or again if the key is rejected
+function openKeyModal(msg) {
+  $('key-msg').textContent = msg || "Paste your key once. It's saved on this computer only.";
+  $('key-input').value = getPlacesKey();
+  $('key-modal').classList.add('show');
+  $('key-input').focus();
+}
+function closeKeyModal() { $('key-modal').classList.remove('show'); }
+
+$('key-save').addEventListener('click', () => {
+  const k = $('key-input').value.trim();
+  if (!k) return;
+  setPlacesKey(k);
+  closeKeyModal();
+  if (pendingFind) { pendingFind = false; findLeads(); }   // resume the search they started
+});
+$('key-cancel').addEventListener('click', () => { pendingFind = false; closeKeyModal(); });
+$('key-modal').addEventListener('click', (e) => { if (e.target.id === 'key-modal') { pendingFind = false; closeKeyModal(); } });
 
 // add https:// if the user just typed a bare domain
 function tidyUrl(raw) {
@@ -112,23 +159,35 @@ $('area').addEventListener('keydown', (e) => { if (e.key === 'Enter') findLeads(
 async function findLeads() {
   const area = $('area').value.trim();
   if (!area) return;
-  lastArea = area;
   const trade = $('trade').value.trim();
+  if (!trade) { $('find-status').textContent = 'Enter a business type, e.g. plumber.'; return; }
+  // the finder needs the key; on the first run, ask for it then resume
+  const key = getPlacesKey();
+  if (!key) {
+    pendingFind = true;
+    openKeyModal('First, paste your Google Places API key. Saved on this computer only.');
+    return;
+  }
+  lastArea = area;
   const limit = Math.max(1, Number($('limit').value) || 40);
+  const region = $('country').value.trim();
   $('leads').innerHTML = '';
   $('find-status').textContent = '';
   barIndeterminate();
-  loadStage(`Finding ${area}...`);
+  loadStage(trade ? `Looking up ${trade}s in ${area}...` : `Looking up businesses in ${area}...`);
 
-  const geo = await geocode(area, { country: 'gb' });
-  if (!geo) { $('find-status').textContent = `Couldn't find "${area}".`; barHide(); return; }
+  const found = await findBusinessesPlaces(area, { trade, region, key, limit });
+  // key was rejected: ask for it again and resume on save
+  if (found === 'auth') {
+    barHide();
+    pendingFind = true;
+    openKeyModal('That key was rejected. Check it and paste it again.');
+    return;
+  }
+  if (!found) { $('find-status').textContent = "Google Places didn't answer, try again in a moment."; barHide(); return; }
+  if (found.length === 0) { $('find-status').textContent = 'No businesses found there.'; barHide(); return; }
 
-  loadStage(trade ? `Looking up ${trade}s...` : 'Looking up businesses...');
-  const businesses = await findBusinesses(geo.bbox, { trade });
-  if (!businesses) { $('find-status').textContent = 'OpenStreetMap didn\'t answer, try again in a moment.'; barHide(); return; }
-  if (businesses.length === 0) { $('find-status').textContent = 'No businesses found there.'; barHide(); return; }
-
-  const batch = businesses.slice(0, limit);
+  const batch = found.slice(0, limit);
   let done = 0;
   loadStage(`Checking ${batch.length} businesses...`);
   barProgress(0);
